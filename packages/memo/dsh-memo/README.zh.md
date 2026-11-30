@@ -78,7 +78,7 @@ AI 调用按以下顺序解析路由，没有任何硬编码：
 | `analyze(request)` | 对一段时间的条目运行 AI 分析（梳理/总结/分析）。该时段无条目时返回 `no-entries`，模型调用失败时返回 `llm-failure`。 |
 | `exportReport(request)` | 使用模型导出一段时间的 Markdown 工作报告。 |
 | `analyzeLogs(request)` | 读取所有已配置插件的遥测失败记录，通过 github-issue 服务生成**一份**覆盖全部插件的 GitHub issue 报告。会一并传递分析时间窗——各插件时间窗的并集——以及每组的路由、最近一次失败时间和之后的尝试次数，使报告能说明失败是否仍在发生。 |
-| `listPeriods(request)` | 列出某一维度（周/月/季/年）可导航的周期，最新的在前，并给出每个周期包含的周 id。 |
+| `listPeriods(request)` | 列出某一维度（周/月/季/年）可导航的周期，最新的在前，并给出每个周期包含的周 id。标记为「当前」的是拥有本周的那个周期，也就是包含本周周四的周期，因此跨月或跨年的那一周在面板默认打开的维度里依然可导航。 |
 | `listMemory(request)` | 列出长期记忆条目——每次成功的 `analyze` 追加到账本的结论——最新的在前。可选的 `period` 过滤与 `limit`（默认 50）；账本读不出来时返回 `ledger-error`。 |
 | `archiveQuarter(request)` | 按标签归档一个季度。任何不符合 `YYYY-Qn` 的标签都会以 `invalid-quarter-label` 被拒绝。 |
 | `unarchiveQuarter(request)` | 将某季度移出归档，并报告是否确实删除了记录。 |

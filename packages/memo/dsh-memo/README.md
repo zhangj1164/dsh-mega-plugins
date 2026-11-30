@@ -78,7 +78,7 @@ Every method declares exactly one parameter named `request`, even when it carrie
 | `analyze(request)` | Runs AI analysis (organize / summarize / analyze) over a period's entries. Returns `no-entries` when the period is empty, `llm-failure` when the model call fails. |
 | `exportReport(request)` | Exports a Markdown work report for a period using the model. |
 | `analyzeLogs(request)` | Reads telemetry failures for every configured plugin and generates one GitHub issue report over all of them via the github-issue service. Passes the analysis window — the union of the per-plugin windows — and, per failure group, the route, the last failure time, and the attempts that followed it, so the report can say whether a failure is still happening. |
-| `listPeriods(request)` | Lists the navigable periods of one dimension (week/month/quarter/year), newest first, with the week ids each contains. |
+| `listPeriods(request)` | Lists the navigable periods of one dimension (week/month/quarter/year), newest first, with the week ids each contains. The period marked current is the one that owns the current week — the period containing the week's Thursday — so a week straddling a month or year boundary stays reachable from the dimension the board opens on. |
 | `listMemory(request)` | Lists the long-term memory entries — the result every successful `analyze` appended to the ledger — newest first. Optional `period` filter and `limit` (default 50); an unreadable ledger returns `ledger-error`. |
 | `archiveQuarter(request)` | Archives one quarter by label. Anything that is not a `YYYY-Qn` label is rejected with `invalid-quarter-label`. |
 | `unarchiveQuarter(request)` | Removes a quarter from the archive and reports whether a row was actually removed. |

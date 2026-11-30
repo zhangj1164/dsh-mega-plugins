@@ -35,10 +35,10 @@ import {
   type SessionSurfaceEventLike,
 } from './session-transcript.ts'
 import {
+  currentPeriodLabel,
   isoWeekParts,
   mondayOfWeekId,
   periodBounds,
-  periodLabelFor,
   shiftPeriod,
   startOfIsoWeek,
   weekIdBelongsToPeriod,
@@ -111,11 +111,11 @@ export type { ArchivedQuarterRow, MemoWeekRow } from './spec.ts'
 export { streamLlmText } from './llm-text.ts'
 export type { LlmRoute, LlmTextFailure, LlmTextResult, LlmTextSource } from './llm-text.ts'
 export {
+  currentPeriodLabel,
   isPeriodLabel,
   isoWeekParts,
   mondayOfWeekId,
   periodBounds,
-  periodLabelFor,
   shiftPeriod,
   startOfIsoWeek,
   weekIdBelongsToPeriod,
@@ -2140,7 +2140,7 @@ export class MemoService extends TypertRemoteService {
 
     const limit = Math.max(1, Math.min(request.limit ?? 26, 400))
     const now = new Date()
-    const currentLabel = periodLabelFor(request.period, now)
+    const currentLabel = currentPeriodLabel(request.period, now)
     const periods: MemoPeriodEntry[] = []
     for (let offset = 0; offset < limit; offset += 1) {
       const label = shiftPeriod(request.period, currentLabel, -offset)
