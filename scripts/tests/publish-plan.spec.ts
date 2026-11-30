@@ -9,6 +9,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  VERIFY_ATTEMPTS,
+  VERIFY_INTERVAL_MS,
   distTagsUrl,
   planPublish,
   tagVersion,
@@ -162,7 +164,9 @@ describe('verifyPublished', () => {
       distTags: null,
       distTag: 'latest',
     })
-    expect(result.problems).toEqual(['0.7.5 is not on the registry at all'])
+    expect(result.problems).toEqual([
+      '0.7.5 is not on the registry after the retry budget; the publish step reported success, so confirm with `npm view` before re-running',
+    ])
   })
 
   it('fails on a version mismatch, a workspace range, and a moved dist-tag', () => {
@@ -284,6 +288,34 @@ describe('waitForVersion', () => {
     })
     expect(result).toBeNull()
     expect(slept).toEqual([500, 500])
+  })
+
+  it('spends a five-minute budget by default, because a replica can lag that long', () => {
+    expect(VERIFY_ATTEMPTS * VERIFY_INTERVAL_MS).toBe(5 * 60_000)
+  })
+
+  it('logs one retry notice per half minute instead of one per read', async () => {
+    const logged: string[] = []
+    const original = console.log
+    console.log = ((message: string) => {
+      logged.push(message)
+    }) as typeof console.log
+    try {
+      await waitForVersion({
+        name: '@zhangj1164/dsh-memo',
+        version: '0.7.5',
+        registry: 'https://registry.npmjs.org/',
+        attempts: 18,
+        intervalMs: 2_500,
+        fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+        sleep: async () => {},
+      })
+    } finally {
+      console.log = original
+    }
+    expect(logged).toHaveLength(2)
+    expect(logged[0]).toContain('after 15s; retrying (attempt 7 of 18)')
+    expect(logged[1]).toContain('after 30s; retrying (attempt 13 of 18)')
   })
 })
 
