@@ -183,7 +183,9 @@ export function verifyPublished(input: VerifyInput): VerifyResult {
   const warnings: string[] = []
 
   if (!input.manifest) {
-    problems.push(`${input.version} is not on the registry at all`)
+    problems.push(
+      `${input.version} is not on the registry after the retry budget; the publish step reported success, so confirm with \`npm view\` before re-running`,
+    )
     return { problems, warnings, provenance: null }
   }
 
@@ -285,10 +287,13 @@ export async function isPublished(
 }
 
 /** How many times `verify` re-reads the registry before calling a version absent. */
-export const VERIFY_ATTEMPTS = 12
+export const VERIFY_ATTEMPTS = 60
 
-/** Milliseconds between registry reads, so the default budget is about a minute. */
+/** Milliseconds between registry reads, so the default budget is five minutes. */
 export const VERIFY_INTERVAL_MS = 5_000
+
+/** Log one retry notice every this many reads, so a slow propagation stays readable. */
+const NOTICE_EVERY = 6
 
 /** Retry budget and injectable I/O shared by the two registry waiters. */
 export interface RetryInput {
@@ -345,12 +350,13 @@ export async function waitForVersion(input: WaitForVersionInput): Promise<Manife
       fetchImpl,
     )) as Manifest | null
     if (manifest !== null) return manifest
-    if (attempt < attempts) {
+    if (attempt === attempts) break
+    if (attempt % NOTICE_EVERY === 0) {
       console.log(
-        `::notice::${input.name}@${input.version} is not readable from the registry yet; retrying in ${String(intervalMs / 1000)}s (attempt ${String(attempt + 1)} of ${String(attempts)})`,
+        `::notice::${input.name}@${input.version} is still not readable from the registry after ${String((attempt * intervalMs) / 1000)}s; retrying (attempt ${String(attempt + 1)} of ${String(attempts)})`,
       )
-      await sleep(intervalMs)
     }
+    await sleep(intervalMs)
   }
   return null
 }
@@ -378,12 +384,13 @@ export async function waitForDistTag(
       string
     > | null
     if (read?.[input.distTag] === input.version) return read
-    if (attempt < attempts) {
+    if (attempt === attempts) break
+    if (attempt % NOTICE_EVERY === 0) {
       console.log(
-        `::notice::the "${input.distTag}" dist-tag does not name ${input.version} yet; retrying in ${String(intervalMs / 1000)}s (attempt ${String(attempt + 1)} of ${String(attempts)})`,
+        `::notice::the "${input.distTag}" dist-tag still does not name ${input.version} after ${String((attempt * intervalMs) / 1000)}s; retrying (attempt ${String(attempt + 1)} of ${String(attempts)})`,
       )
-      await sleep(intervalMs)
     }
+    await sleep(intervalMs)
   }
   return read
 }
