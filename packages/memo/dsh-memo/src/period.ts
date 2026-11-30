@@ -87,6 +87,28 @@ export function periodLabelFor(period: MemoAnalysisPeriod, date: Date = new Date
   }
 }
 
+/**
+ * The label of the period that owns the current week.
+ *
+ * `periodLabelFor` answers "which calendar period is this instant in", which is
+ * the wrong question for a timeline built from whole weeks: a week belongs to
+ * the period containing its Thursday, so on 2026-11-30 (a Monday whose week is
+ * owned by December) the calendar label `2026-11` lists no week that contains
+ * today, and a memo written today is invisible in the month the UI opens on.
+ * Reading the label of the week's Thursday instead keeps "current" and
+ * `weekIdsInPeriod` from ever disagreeing.
+ *
+ * @param period - the dimension.
+ * @param date - the reference date, defaulting to now.
+ * @returns the canonical label of the period that owns the week containing `date`.
+ */
+export function currentPeriodLabel(period: MemoAnalysisPeriod, date: Date = new Date()): string {
+  const monday = startOfIsoWeek(date)
+  const thursday = new Date(monday)
+  thursday.setDate(monday.getDate() + 3)
+  return periodLabelFor(period, thursday)
+}
+
 /** Whether a string is a canonical label of the given dimension. */
 const LABEL_PATTERN: Record<MemoAnalysisPeriod, RegExp> = {
   week: /^\d{4}-W\d{2}$/u,

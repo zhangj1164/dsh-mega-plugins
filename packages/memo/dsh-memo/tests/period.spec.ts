@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  currentPeriodLabel,
   isoWeekParts,
   isPeriodLabel,
   mondayOfWeekId,
@@ -48,6 +49,32 @@ describe('periodLabelFor', () => {
   it('uses the ISO week-year for the week label', () => {
     expect(periodLabelFor('week', new Date(2025, 11, 29))).toBe('2026-W01')
     expect(periodLabelFor('year', new Date(2025, 11, 29))).toBe('2025')
+  })
+})
+
+describe('currentPeriodLabel', () => {
+  it('names the period owning the current week, not the calendar period of the day', () => {
+    // 2026-11-30 is a Monday; its ISO week is 2026-W49 and that week's Thursday
+    // is 2026-12-03, so the week belongs to December even though the day is in
+    // November. The stored week has to be reachable from the current month.
+    const monthEnd = new Date(2026, 10, 30)
+    expect(currentPeriodLabel('week', monthEnd)).toBe('2026-W49')
+    expect(currentPeriodLabel('month', monthEnd)).toBe('2026-12')
+    expect(currentPeriodLabel('quarter', monthEnd)).toBe('2026-Q4')
+    expect(currentPeriodLabel('year', monthEnd)).toBe('2026')
+    expect(weekIdsInPeriod('month', currentPeriodLabel('month', monthEnd))).toContain('2026-W49')
+  })
+
+  it('takes the year owning the week, not the calendar year of the day', () => {
+    // 2027-01-01 is a Friday in the 2026-W53 week, whose Thursday is 2026-12-31.
+    expect(currentPeriodLabel('year', new Date(2027, 0, 1))).toBe('2026')
+    expect(currentPeriodLabel('month', new Date(2027, 0, 1))).toBe('2026-12')
+  })
+
+  it('agrees with the calendar label in the middle of a month', () => {
+    const midMonth = new Date(2026, 8, 9)
+    expect(currentPeriodLabel('month', midMonth)).toBe('2026-09')
+    expect(currentPeriodLabel('week', midMonth)).toBe('2026-W37')
   })
 })
 

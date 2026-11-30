@@ -193,8 +193,8 @@ function weekIdsForPeriod(period: MemoAnalysisPeriod, label: string): string[] {
 
 /**
  * Build the period timeline for a dimension, newest first, starting at the
- * period containing `now`. Week ids come from the same Thursday rule the host
- * uses.
+ * period that owns the week containing `now`. Week ids come from the same
+ * Thursday rule the host uses.
  */
 function buildPeriods(period: MemoAnalysisPeriod, limit: number, now: Date): MemoPeriodEntry[] {
   const labelFor = (date: Date): string => {
@@ -212,10 +212,15 @@ function buildPeriods(period: MemoAnalysisPeriod, limit: number, now: Date): Mem
     return next
   }
 
-  const currentLabel = labelFor(now)
+  // The host marks as current the period that owns this week: the label of the
+  // week's Thursday, not of the instant itself, so a Monday whose week the next
+  // month owns still resolves to that month.
+  const thursdayOfWeek = new Date(now)
+  thursdayOfWeek.setDate(now.getDate() + ((4 - now.getDay() + 7) % 7))
+  const currentLabel = labelFor(thursdayOfWeek)
   const entries: MemoPeriodEntry[] = []
   for (let index = 0; index < limit; index += 1) {
-    const label = labelFor(shifted(now, -index))
+    const label = labelFor(shifted(thursdayOfWeek, -index))
     const range = periodRange(period, label)
     entries.push({
       id: label,
