@@ -1,7 +1,7 @@
 {
   "name": "@zhangj1164/dsh-openwiki-visualize",
   "description": "OpenWiki preview for DeepSeek Harness Web: detects an openwiki in the selected workspace, serves it with the official `openwiki visualize` reader on loopback, and embeds it in the right Sidebar, with openwiki and DSH environment checks plus plugin self-update",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
