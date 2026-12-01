@@ -40,12 +40,13 @@ Open the package's page on npm — `https://www.npmjs.com/package/<name>/access`
 | `@zhangj1164/dsh-client-ui-memo-settings` | `ui-memo-settings-v` | `publish-ui-memo-settings.yml` | https://www.npmjs.com/package/@zhangj1164/dsh-client-ui-memo-settings/access |
 | `@zhangj1164/dsh-openwiki-visualize` | `openwiki-visualize-v` | `publish-openwiki-visualize.yml` | https://www.npmjs.com/package/@zhangj1164/dsh-openwiki-visualize/access |
 
-Four consequences are worth stating plainly:
+Five consequences are worth stating plainly:
 
 - The workflow filename is part of the credential. npm compares it against the `workflow_ref` claim in the OIDC token, so a stored value of `publish-memo.yml` covers `.github/workflows/publish-memo.yml` and nothing else. Renaming a workflow file, or adding a reusable workflow between the tag and the publish job, invalidates the connection until the page is updated.
 - Leave **Environment name** empty, because the workflows declare no `environment:`. Filling it in would require adding the same `environment:` to the job, and a mismatch fails the OIDC exchange rather than falling back to a token.
 - A package can be configured as a trusted publisher only after it has been published at least once. All six already exist on the registry, so every page is configurable today; a brand-new seventh package needs one manual, token-authenticated publish first.
 - Each package accepts up to 10 trusted publisher connections. Dist-tag and staged-publish permissions are deliberately off: the workflows publish `latest` directly, and widening the allowed actions would let a compromised run move tags it has no reason to touch.
+- A connection that has never completed a publish expires 48 hours after it is created. npm added that rule on 2026-10-02 after the SlugFest disclosure, because until its first publish a connection is matched on a repository name rather than on the immutable identity behind it. An expired entry still shows on the page but authorizes nothing, editing it does not restart the clock, and the only repair is to delete it and create a new one. One successful publish validates a connection for good; changing the repository or project starts a fresh 48-hour window. Configure the page inside the 48 hours before the tag push that will validate it, not weeks ahead.
 
 ## Why one workflow per package
 
@@ -83,6 +84,7 @@ The workflow also proves the tag commit is reachable from `origin/main` before b
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `403 Forbidden` / `ENEEDAUTH` when publishing | No trusted publisher connection matches the OIDC claim: wrong workflow filename, wrong repository, or a filled-in environment that the job does not declare. | Correct the `/access` page; compare the workflow filename character for character. |
+| `ERR_PNPM_AUTH_TOKEN_EXCHANGE` with `Unknown error (status code 404)`, then `E404` on the `PUT` | The connection expired: it never completed a publish within 48 hours of being created. A workflow filename that does not match the OIDC claim produces the same bare 404, so check the page before rewriting anything. | Look for `Expired` on the `/access` page, delete the entry, create it again with the values above, and re-run the same tag: nothing was uploaded, so the plan still publishes that version. |
 | An OIDC token error naming `id-token` | The job lost `permissions: id-token: write`, usually by adding a job-level `permissions` block that replaced the workflow-level one. | Keep `id-token: write` on whichever block applies to the publish job. |
 | `E409` / "cannot publish over the previously published versions" | The version already exists and the tag push was not supposed to be a re-run. | Bump the version through a pull request; do not reuse a version. |
 | The registry copy shows a `workspace:` range | The package was published by `npm publish` or a tool that copies the manifest verbatim. | Publish with `pnpm publish`; the verify step fails on this so it cannot pass unnoticed. |
@@ -114,4 +116,4 @@ A dispatch that names a tag in the `tag` input sets `TAG_INPUT` next to `TAG`. T
 1. Confirm the package has a first publish on npm; trusted publishing cannot be configured before that.
 2. Copy any `publish-*.yml` workflow, then replace the package name, `PACKAGE_DIR`, `TAG_PREFIX`, and the concurrency group (all four appear in the file).
 3. Add the package to the two tables above, and the workflow filename to the `/access` instructions.
-4. Configure the `/access` page with the values from the first table before pushing the first tag.
+4. Configure the `/access` page with the values from the first table inside the 48 hours before pushing the first tag: the connection expires if its first publish does not land in that window.
