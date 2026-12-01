@@ -12,18 +12,21 @@ function stall(milliseconds: number): void {
 describe('runTokenCommand', () => {
   it('adopts a command that finished before its deadline fired late', async () => {
     const pending = runTokenCommand(`"${process.execPath}" -e "process.stdout.write('tok')"`, 1000)
-    stall(2500)
+    // The stall has to outlive both the deadline and any scheduling delay the
+    // child meets on a loaded machine: a worker that is still starting the child
+    // when the loop resumes would make this test measure the machine, not the code.
+    stall(4000)
     await expect(pending).resolves.toBe('tok')
-  })
+  }, 20_000)
 
   it('stops a command that is still running when the deadline fires', async () => {
-    const pending = runTokenCommand('node -e "setTimeout(function(){}, 1500)"', 1000)
+    const pending = runTokenCommand('node -e "setTimeout(function(){}, 30000)"', 1000)
     await expect(pending).rejects.toBeInstanceOf(TokenCommandTimeoutError)
     await expect(pending).rejects.toThrow('did not finish within 1000ms')
   })
 
   it('passes through the exit code of a command that ran and failed', async () => {
-    const error = await runTokenCommand('exit 1', 1000).then(
+    const error = await runTokenCommand('exit 1', 30_000).then(
       () => undefined,
       (failure: unknown) => failure,
     )
@@ -32,7 +35,7 @@ describe('runTokenCommand', () => {
   })
 
   it('resolves an empty string when the command printed nothing', async () => {
-    await expect(runTokenCommand('exit 0', 1000)).resolves.toBe('')
+    await expect(runTokenCommand('exit 0', 30_000)).resolves.toBe('')
   })
 })
 

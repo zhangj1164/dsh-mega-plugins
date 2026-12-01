@@ -99,7 +99,7 @@ describe('token resolution', () => {
     // before it, so the late deadline timer must adopt its output instead of
     // discarding it: the pre-fix path resolved this lookup with a blank stdout
     // and cached "no credential" for the rest of the process.
-    const until = Date.now() + 2500
+    const until = Date.now() + 4000
     while (Date.now() < until) {
       // stall the event loop
     }
@@ -107,12 +107,12 @@ describe('token resolution', () => {
     expect(result.ok).toBe(true)
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer tok')
-  })
+  }, 20_000)
 
   it('times out a command that is still running when the deadline fires', async () => {
     const mounted = await harness({
       token: null,
-      tokenCommand: 'node -e "setTimeout(function(){}, 1500)"',
+      tokenCommand: 'node -e "setTimeout(function(){}, 30000)"',
       tokenCommandTimeoutMs: 1000,
     })
     const fetchMock = stubFetch([issue(1)])
