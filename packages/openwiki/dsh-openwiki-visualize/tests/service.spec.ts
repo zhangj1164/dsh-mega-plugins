@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -372,13 +372,17 @@ describe('OpenWikiVisualizeService version and update', () => {
 
   it('does not call an equal version an update', async () => {
     // The plugin's own manifest version is what the registry reports here, so
-    // nothing is due and the pane must not offer an update.
-    stubNet({ latest: '0.2.0' })
+    // nothing is due and the pane must not offer an update. Reading the version
+    // keeps this test honest across releases; a hardcoded one fails on every bump.
+    const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as {
+      version: string
+    }
+    stubNet({ latest: manifest.version })
     const { ctx, service } = await mount()
     const result = await service.checkUpdate()
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.value.current).toBe('0.2.0')
+      expect(result.value.current).toBe(manifest.version)
       expect(result.value.updateAvailable).toBe(false)
     }
     await ctx.fiber.dispose()
