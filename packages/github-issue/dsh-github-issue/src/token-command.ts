@@ -15,6 +15,19 @@ import { exec } from 'node:child_process'
 /** The most token-command output this service buffers; a credential is far smaller. */
 const TOKEN_COMMAND_MAX_BUFFER = 64 * 1024
 
+/**
+ * How long a deadline that fired late waits for a child which has already exited
+ * to report that exit.
+ *
+ * `child.exitCode` becomes non-null only once Node has processed the child's
+ * terminal event. When the event loop stalls past the deadline, the timer is
+ * queued ahead of that event, so a command that finished during the stall still
+ * reads as running at the first check. This window is how long the queued event
+ * may take on a loaded machine; it is a tolerance on the deadline, not a second
+ * deadline, and a command that is genuinely stuck is still stopped.
+ */
+const DEADLINE_GRACE_MS = 1000
+
 /** Raised when the configured token command outlives its deadline. */
 export class TokenCommandTimeoutError extends Error {
   /**
@@ -47,15 +60,25 @@ export class TokenCommandTimeoutError extends Error {
  */
 export function runTokenCommand(command: string, timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
+    let settled = false
     const child = exec(command, { windowsHide: true, maxBuffer: TOKEN_COMMAND_MAX_BUFFER }, (error, stdout) => {
+      settled = true
       if (error === null) resolve(stdout)
       else reject(error)
     })
     const deadline = setTimeout(() => {
       setImmediate(() => {
+        if (settled) return
         if (child.exitCode !== null || child.signalCode !== null) return
-        child.kill()
-        reject(new TokenCommandTimeoutError(timeoutMs))
+        // The loop was stalled past the deadline, so the child may have exited
+        // without its terminal event being observed yet. Wait that event out
+        // before declaring the command too slow, and kill only if it never comes.
+        const grace = setTimeout(() => {
+          if (settled) return
+          child.kill()
+          reject(new TokenCommandTimeoutError(timeoutMs))
+        }, DEADLINE_GRACE_MS)
+        child.once('close', () => clearTimeout(grace))
       })
     }, timeoutMs)
     child.once('close', () => clearTimeout(deadline))
