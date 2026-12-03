@@ -1252,4 +1252,53 @@ describe('first-use guide', () => {
     // Reopening rereads the guide; the stored version is unchanged until dismissed.
     expect(storage.getItem(GUIDE_STORAGE_KEY)).toBe(String(GUIDE_VERSION))
   })
+
+  it('closes from the header button and records the read version', async () => {
+    const storage = fakeStorage()
+    await renderBoard({}, storage)
+
+    const dialog = screen.getByRole('dialog', { name: zh.guideTitle })
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.guideClose }))
+    expect(screen.queryByRole('dialog', { name: zh.guideTitle })).toBeNull()
+    expect(storage.getItem(GUIDE_STORAGE_KEY)).toBe(String(GUIDE_VERSION))
+  })
+
+  it('keeps Skip on every page, next to Back once there is a page to go back to', async () => {
+    await renderBoard({}, fakeStorage())
+    const dialog = screen.getByRole('dialog', { name: zh.guideTitle })
+
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.guideNext }))
+    expect(within(dialog).getByRole('button', { name: zh.guideSkip })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: zh.guidePrevious })).toBeTruthy()
+  })
+
+  it('reports progress and pages with the arrow keys', async () => {
+    await renderBoard({}, fakeStorage())
+    const dialog = screen.getByRole('dialog', { name: zh.guideTitle })
+    const progress = within(dialog).getByRole('progressbar', { name: zh.guideProgress })
+    expect(progress.getAttribute('aria-valuenow')).toBe('1')
+    expect(progress.getAttribute('aria-valuemax')).toBe(String(GUIDE_STEPS.length))
+
+    fireEvent.keyDown(document, { key: 'ArrowRight' })
+    expect(within(dialog).getByText(zh.guideArchiveTitle)).toBeTruthy()
+    expect(progress.getAttribute('aria-valuenow')).toBe('2')
+
+    fireEvent.keyDown(document, { key: 'ArrowLeft' })
+    expect(within(dialog).getByText(zh.guideWriteTitle)).toBeTruthy()
+    expect(progress.getAttribute('aria-valuenow')).toBe('1')
+  })
+
+  it('keeps Tab inside the dialog', async () => {
+    await renderBoard({}, fakeStorage())
+    const dialog = screen.getByRole('dialog', { name: zh.guideTitle })
+    const close = within(dialog).getByRole('button', { name: zh.guideClose })
+    const primary = within(dialog).getByRole('button', { name: zh.guideNext })
+
+    primary.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(close)
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(primary)
+  })
 })

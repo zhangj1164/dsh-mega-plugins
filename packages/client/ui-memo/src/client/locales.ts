@@ -42,6 +42,7 @@ export type MemoKey =
   | 'guideArchiveTitle' | 'guideArchiveBody' | 'guideAnalyzeTitle' | 'guideAnalyzeBody'
   | 'guideSessionsTitle' | 'guideSessionsBody'
   | 'guidePrevious' | 'guideNext' | 'guideSkip' | 'guideStart'
+  | 'guideClose' | 'guideProgress'
   // Result cards
   | 'collapse' | 'expand' | 'closeResult'
 
@@ -152,6 +153,8 @@ export const zh: Record<MemoKey, string> = {
   guideNext: '下一步',
   guideSkip: '跳过',
   guideStart: '开始使用',
+  guideClose: '关闭引导',
+  guideProgress: '引导进度',
   collapse: '折叠',
   expand: '展开',
   closeResult: '关闭此卡片',
@@ -264,6 +267,8 @@ export const en: Record<MemoKey, string> = {
   guideNext: 'Next',
   guideSkip: 'Skip',
   guideStart: 'Get started',
+  guideClose: 'Close guide',
+  guideProgress: 'Guide progress',
   collapse: 'Collapse',
   expand: 'Expand',
   closeResult: 'Close this card',

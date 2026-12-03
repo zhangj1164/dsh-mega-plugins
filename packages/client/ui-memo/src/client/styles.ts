@@ -737,27 +737,155 @@ export const CSS_TEXT = `
 }
 
 /* ── First-use guide ── */
-/* Narrower than the ordinary dialog: the guide is one short page at a time, and
-   a 560px measure would leave the text as a thin column. */
-.dsh-memo-guide { width: min(520px, 100%); }
-.dsh-memo-guideHead { display: flex; align-items: baseline; gap: 8px; }
-.dsh-memo-guideCounter {
-  margin-left: auto;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-text-3);
-  white-space: nowrap;
+/* A coach card rather than a form: the dialog gives up its own padding so the
+   header, the page body and the footer can each own their rhythm. The icon
+   names the area a page belongs to, the progress strip and its counter answer
+   "how much is left" before the copy does, and Skip stays on the left of every
+   page: a reader convinced on page three must not walk back to page one to
+   leave. Label colors prefer the current label-* vocabulary and fall back to
+   the older text-* names, so the guide keeps its hierarchy on shells that
+   predate the rename. */
+.dsh-memo-guide {
+  width: min(480px, 100%);
+  padding: 0;
+  gap: 0;
 }
-.dsh-memo-guideBody { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
-.dsh-memo-guideStep { margin: 0; font-size: 14px; font-weight: 600; color: var(--dsw-alias-text-1); }
+.dsh-memo-guideHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px 0 20px;
+}
+.dsh-memo-guideKicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
+}
+.dsh-memo-guideClose {
+  appearance: none;
+  border: 0;
+  background: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-text-3));
+  cursor: pointer;
+}
+.dsh-memo-guideClose:hover {
+  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh-memo-guideClose:focus-visible,
+.dsh-memo-guideSkip:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+.dsh-memo-guideBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 4px;
+  animation: dsh-memo-guide-in 180ms ease both;
+}
+/* The tile carries the only saturated surface in the card, so the icon reads
+   before the headline without competing with the primary button. */
+.dsh-memo-guideIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+  background: var(--dsw-alias-bg-layer-2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+}
+.dsh-memo-guideStep {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+}
 .dsh-memo-guideText {
   margin: 0;
   font-size: 13px;
   line-height: 1.7;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
   overflow-wrap: anywhere;
 }
-/* Forward and Back stay on the right, where the eye already looks for the
-   primary action in the board's other dialogs. */
-.dsh-memo-guideActions { justify-content: flex-end; }
+.dsh-memo-guideFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 16px;
+}
+.dsh-memo-guideProgress { display: flex; align-items: center; gap: 5px; }
+.dsh-memo-guideSeg {
+  height: 3px;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--dsw-alias-border-l2);
+  transition: background 160ms ease;
+}
+.dsh-memo-guideSeg[data-on] { background: var(--dsw-alias-brand-primary); }
+.dsh-memo-guideCounter {
+  margin-left: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
+  white-space: nowrap;
+}
+/* Skip sits alone on the left; Back and the primary action stay on the right,
+   where the eye already looks for the way forward in the board's dialogs. */
+.dsh-memo-guideActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dsh-memo-guideSkip {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  padding: 6px 2px;
+  border-radius: 6px;
+  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
+  cursor: pointer;
+}
+.dsh-memo-guideSkip:hover {
+  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dsh-memo-guideNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.dsh-memo-btn--primary {
+  color: var(--dsw-alias-label-primary-foreground, #ffffff);
+  background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary));
+  border-color: transparent;
+  font-weight: 500;
+}
+.dsh-memo-btn--primary:hover:not(:disabled) {
+  background: var(--dsw-alias-button-primary-hover, #43454a);
+}
+@keyframes dsh-memo-guide-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-memo-guideBody { animation: none; }
+}
 `
