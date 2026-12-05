@@ -13,6 +13,8 @@ Six DSH plugins developed as a pnpm monorepo: a local-only personal memo suite w
 - **@zhangj1164/dsh-client-ui-memo-settings** (`packages/client/ui-memo-settings`) — Settings page for the memo suite: edits the memo Host's AI route, archived-session summary copy, and GitHub repository from DSH Web, applying each save without a restart.
 - **@zhangj1164/dsh-openwiki-visualize** (`packages/openwiki/dsh-openwiki-visualize`) — Detects the OpenWiki in the selected workspace, serves it with `openwiki visualize` on loopback, and embeds the official reader in a self-owned right-Sidebar tab, with openwiki/DSH environment checks and plugin self-update.
 
+What each published version changed is recorded in [CHANGELOG.md](CHANGELOG.md).
+
 ## Commands
 
 ```sh

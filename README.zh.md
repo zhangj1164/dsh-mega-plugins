@@ -13,6 +13,8 @@
 - **@zhangj1164/dsh-client-ui-memo-settings**（`packages/client/ui-memo-settings`）— 备忘套件的设置页：在 DSH Web 里编辑备忘宿主的 AI 路由、归档会话总结文案和 GitHub 仓库，每次保存都无需重启即可生效。
 - **@zhangj1164/dsh-openwiki-visualize**（`packages/openwiki/dsh-openwiki-visualize`）— 检测当前工作区的 OpenWiki，用 `openwiki visualize` 在回环地址提供服务，并将官方阅读器嵌入自有右侧边栏标签页，同时提供 openwiki/DSH 环境检查与插件自更新。
 
+每个已发布版本改了什么，记录在 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 命令
 
 ```sh

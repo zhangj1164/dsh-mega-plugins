@@ -1,0 +1,47 @@
+# Changelog
+
+Notable changes to the packages published from this repository. Entries are grouped by release date and name the package and version they shipped as; the npm registry holds the authoritative manifest for each one.
+
+Earlier releases are not backfilled here. `git log` and `npm view <package> time --json` are the record for those.
+
+## 2026-12-05
+
+### @zhangj1164/dsh-client-ui-memo 0.7.4
+
+**Fixed**
+
+- The memo board referenced custom properties the shell never defines: `--dsw-alias-text-1/2/3`, `--dsw-alias-text-error`, `--dsw-alias-bg-l2` and `--dsw-specific-sidebar-nav-item-hover`. An undefined custom property inherits, so the body, card metadata and hints all painted one colour, the selected 周/月/季度/年 pill was white on white in the light theme, delete and error states lost their red, and hover produced no change. The board now binds `--dsh-memo-text-1/2/3` to `label-primary/secondary` and `--dsh-memo-hover` to `interactive-bg-hover` once on the panel, takes the selected dimension from the theme's primary button pair, and gives every remaining `var()` a declared token or an explicit fallback ([#228](https://github.com/zhangj1164/dsh-mega-plugins/pull/228)).
+- Card metadata moves from 11px tertiary (2.73:1 in light) to 12px secondary (5.80:1 light, 7.36:1 dark), with tabular figures for the week and time.
+
+**Changed**
+
+- The header is an icon toolbar rather than five labelled buttons: 28×28 icon buttons carry the label as tooltip and accessible name, and the title takes one ellipsised line. At 380px the labelled row had forced the title to one character per line and each button to 56×76 ([#228](https://github.com/zhangj1164/dsh-mega-plugins/pull/228)).
+
+### @zhangj1164/dsh-client-ui-memo 0.7.3
+
+**Added**
+
+- The first-use guide has a close button, a progress indicator, a step icon, and Skip on every page instead of only the first one ([#223](https://github.com/zhangj1164/dsh-mega-plugins/pull/223)).
+
+**Changed**
+
+- Arrow keys move between steps, Tab stays inside the dialog, focus starts on the primary action and returns to it after the page changes.
+
+### @zhangj1164/dsh-github-issue 0.5.2
+
+**Fixed**
+
+- A deadline that lands after a token command has already finished no longer discards that command ([#215](https://github.com/zhangj1164/dsh-mega-plugins/pull/215)).
+
+### Not released
+
+- [#185](https://github.com/zhangj1164/dsh-mega-plugins/pull/185) raised `@deepseek-ai/schemastery` from `^3.18.4` to `^3.18.5`. `@zhangj1164/dsh-memo` and `@zhangj1164/dsh-telemetry` carry the change on `main` but were not republished: a published `^3.18.4` already resolves 3.18.5, so a new version would ship no new behaviour.
+- `@zhangj1164/dsh-client-ui-memo-settings` changed only a devDependency ([#193](https://github.com/zhangj1164/dsh-mega-plugins/pull/193)), and `@zhangj1164/dsh-openwiki-visualize` had no commits since 0.2.1.
+
+## Upgrading
+
+```sh
+dsh plugin --profile web add @zhangj1164/dsh-telemetry @zhangj1164/dsh-github-issue @zhangj1164/dsh-memo @zhangj1164/dsh-client-ui-memo-settings
+```
+
+`@zhangj1164/dsh-client-ui-memo` arrives as a dependency of `@zhangj1164/dsh-memo`; it is not named on its own. After upgrading, restart the DSH Web process so the new client bundle is served.
