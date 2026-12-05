@@ -124,28 +124,27 @@ describe('MemoBoard header', () => {
     expect(screen.getByRole('heading', { name: zh.panelTitle })).toBeTruthy()
   })
 
-  it('orders Add Issue, Analyze Logs, Close in the header, each with an icon and a label', async () => {
+  it('keeps the five header actions in one row, each an icon with an accessible label', async () => {
     const { close } = await renderBoard()
-    const addIssue = screen.getByRole('button', { name: zh.addIssue })
-    const analyzeLogs = screen.getByRole('button', { name: zh.analyzeLogs })
-    const closeButton = screen.getByRole('button', { name: zh.close })
+    const labels = [zh.guideOpen, zh.addIssue, zh.analyzeLogs, zh.summarizeSessions, zh.close]
+    const buttons = labels.map(name => screen.getByRole('button', { name }))
 
-    // The requirement is positional: all three sit together in the header, each
+    // The requirement is positional: all five sit together in the header, each
     // carrying an icon and its label, and Close stays rightmost. DOM order is
     // what a reader perceives, so assert it.
-    const order = [addIssue, analyzeLogs, closeButton]
-    for (let index = 0; index < order.length - 1; index += 1) {
-      const current = order[index]!
-      expect(current.compareDocumentPosition(order[index + 1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (let index = 0; index < buttons.length - 1; index += 1) {
+      expect(buttons[index]!.compareDocumentPosition(buttons[index + 1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
-    for (const button of order) {
+    for (const [index, button] of buttons.entries()) {
       expect(button.querySelector('svg')).not.toBeNull()
-      // The label is visible text now, not a tooltip: the accessible name comes
-      // from the button's own contents.
-      expect(button.textContent?.trim().length).toBeGreaterThan(0)
+      // The row is icon-only so five actions fit a 380px sidebar; the label is
+      // still the accessible name and the tooltip, never a visible span.
+      expect(button.textContent?.trim()).toBe('')
+      expect(button.getAttribute('aria-label')).toBe(labels[index])
+      expect(button.getAttribute('data-tip')).toBe(labels[index])
     }
 
-    fireEvent.click(closeButton)
+    fireEvent.click(buttons.at(-1)!)
     expect(close).toHaveBeenCalledOnce()
   })
 

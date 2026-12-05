@@ -306,9 +306,10 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
   }
 
   return React.createElement('section', { className: 'dsh-memo', 'aria-label': t('panelTitle') },
-    // ── Board header: title, then Guide / Add Issue / Analyze Logs /
-    //    Summarize Sessions / Close, each with an icon and its label, Close
-    //    rightmost ──
+    // ── Board header: title, then an icon toolbar for Guide / Add Issue /
+    //    Analyze Logs / Summarize Sessions / Close. Labels live in the tooltip
+    //    and the accessible name; five 28px targets fit beside the title even
+    //    at a 380px sidebar, where five labelled buttons wrapped the row ──
     React.createElement('header', { className: 'dsh-memo-head' },
       React.createElement('h2', { className: 'dsh-memo-title' }, t('panelTitle')),
       React.createElement('div', { className: 'dsh-memo-headActions' },
@@ -317,32 +318,42 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
         React.createElement('button', {
           type: 'button',
           className: 'dsh-memo-headBtn',
+          'data-tip': t('guideOpen'),
+          'aria-label': t('guideOpen'),
           onClick: () => setGuideSteps(GUIDE_STEPS),
-        }, React.createElement(Icon, { path: ICON.guide }), t('guideOpen')),
+        }, React.createElement(Icon, { path: ICON.guide })),
         React.createElement('button', {
           type: 'button',
           className: 'dsh-memo-headBtn',
+          'data-tip': t('addIssue'),
+          'aria-label': t('addIssue'),
           disabled: view.busy,
           onClick: () => setShowIssueEditor(open => !open),
-        }, React.createElement(Icon, { path: ICON.addIssue }), t('addIssue')),
+        }, React.createElement(Icon, { path: ICON.addIssue })),
         React.createElement('button', {
           type: 'button',
           className: 'dsh-memo-headBtn',
+          'data-tip': t('analyzeLogs'),
+          'aria-label': t('analyzeLogs'),
           disabled: view.busy,
           onClick: () => void controller.analyzeLogs(),
-        }, React.createElement(Icon, { path: ICON.analyzeLogs }), t('analyzeLogs')),
+        }, React.createElement(Icon, { path: ICON.analyzeLogs })),
         React.createElement('button', {
           type: 'button',
           className: 'dsh-memo-headBtn',
+          'data-tip': t('summarizeSessions'),
+          'aria-label': t('summarizeSessions'),
           disabled: view.busy,
           onClick: () => setShowSessionSummary(true),
-        }, React.createElement(Icon, { path: ICON.sessionSummary }), t('summarizeSessions')),
+        }, React.createElement(Icon, { path: ICON.sessionSummary })),
         React.createElement('button', {
           type: 'button',
           className: 'dsh-memo-headBtn',
+          'data-tip': t('close'),
+          'aria-label': t('close'),
           disabled: view.busy,
           onClick: close,
-        }, React.createElement(Icon, { path: ICON.close }), t('close')),
+        }, React.createElement(Icon, { path: ICON.close })),
       ),
     ),
 
