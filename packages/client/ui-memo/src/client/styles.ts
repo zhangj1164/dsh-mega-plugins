@@ -3,11 +3,15 @@
  *
  * Values are copied from the official Agent preset section so a memo card
  * reads as the same kind of object as a preset card: the same `268px` card
- * floor, `20px` radius, `0.5px` borders, `15px/600` name line, four-line
- * clamped body, and a hairline footer of icon buttons. Every color is a
- * `--dsw-alias-*` token, so light and dark themes both work without any
- * JavaScript. Week ids use a monospace stack with an explicit fallback
- * because the shell does not define `--dsw-font-mono`.
+ * floor, `0.5px` borders, `15px/600` name line, four-line clamped body, and a
+ * hairline footer of icon buttons. Colors come from the shell's real
+ * `--dsw-alias-label-*`, `--dsw-alias-bg-layer-*`, `--dsw-alias-border-*`,
+ * `--dsw-alias-state-error-*`, and `--dsw-alias-interactive-*` tokens. The
+ * panel binds its own `--dsh-memo-text-1/2/3` and `--dsh-memo-hover` aliases
+ * once, because the shell defines no `text-1/2/3` and a missing custom
+ * property would silently inherit the body color and flatten the hierarchy.
+ * Week ids use a monospace stack with an explicit fallback because the shell
+ * does not define `--dsw-font-mono`.
  *
  * @module @zhangj1164/dsh-client-ui-memo/client/styles
  */
@@ -15,12 +19,20 @@
 /** CSS injected once by the plugin and removed with its disposer. */
 export const CSS_TEXT = `
 .dsh-memo {
+  /* One place to bind the board's three text levels and its hover wash to the
+     tokens the shell actually defines. The theme has no text-1/2/3, so asking
+     for them silently inherits the body color and flattens every level. */
+  --dsh-memo-text-1: var(--dsw-alias-label-primary, #0f1115);
+  --dsh-memo-text-2: var(--dsw-alias-label-secondary, #61666b);
+  /* Secondary, not tertiary: tertiary measures 2.73:1 on the light surface. */
+  --dsh-memo-text-3: var(--dsw-alias-label-secondary, #61666b);
+  --dsh-memo-hover: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, 0.06));
   display: flex;
   flex-direction: column;
   gap: 14px;
   /* A main panel: it owns its own insets now that no settings modal wraps it. */
   padding: 16px 20px 24px;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
   font-size: 13px;
 }
 
@@ -31,8 +43,15 @@ export const CSS_TEXT = `
   gap: 8px;
   min-height: 32px;
 }
+/* The sidebar is 380–420px wide, so the title gets one line and yields space
+   rather than reflowing to a column of single characters. */
 .dsh-memo-title {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
@@ -40,26 +59,31 @@ export const CSS_TEXT = `
 .dsh-memo-headActions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+  flex: 0 0 auto;
   margin-left: auto;
 }
-/* Header actions carry an icon and a label, so they need room for both. */
+/* Icon-only actions: five 28px targets fit beside the title at 380px, where
+   five labelled buttons used to wrap to 76px tall. The label lives in the
+   tooltip and the accessible name, not in the row. */
 .dsh-memo-headBtn {
+  position: relative;
   appearance: none;
   font: inherit;
-  font-size: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 10px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
   cursor: pointer;
-  color: var(--dsw-alias-text-1);
-  background: var(--dsw-alias-bg-layer-1);
-  border: 0.5px solid var(--dsw-alias-border-l3);
+  color: var(--dsh-memo-text-2);
+  background: transparent;
+  border: 0;
 }
-.dsh-memo-headBtn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
-.dsh-memo-headBtn:disabled { opacity: 0.5; cursor: default; }
+.dsh-memo-headBtn:hover:not(:disabled) { background: var(--dsh-memo-hover); color: var(--dsh-memo-text-1); }
+.dsh-memo-headBtn:disabled { opacity: 0.4; cursor: default; }
 .dsh-memo-headBtn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 
 /* ── Dimension switch (周 / 月 / 季度 / 年) and the year switcher ── */
@@ -77,7 +101,7 @@ export const CSS_TEXT = `
   padding: 5px 10px;
   border-radius: 10px;
   cursor: pointer;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l2);
 }
@@ -96,17 +120,19 @@ export const CSS_TEXT = `
   appearance: none;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   font: inherit;
   font-size: 13px;
   padding: 5px 14px;
   border-radius: 8px;
   cursor: pointer;
 }
-.dsh-memo-dim:hover { background: var(--dsw-specific-sidebar-nav-item-hover, var(--dsw-alias-bg-layer-2)); }
+.dsh-memo-dim:hover { background: var(--dsh-memo-hover); }
 .dsh-memo-dim[data-active] {
-  background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2));
-  color: var(--dsw-alias-text-1);
+  /* The theme's layer-3 is white in light, so a layer swap cannot mark a
+     selected pill; the primary button pair reads in both themes by design. */
+  background: var(--dsw-alias-button-primary-fill, var(--dsh-memo-text-1));
+  color: var(--dsw-alias-label-primary-foreground, #fff);
   font-weight: 600;
 }
 
@@ -123,14 +149,15 @@ export const CSS_TEXT = `
   padding: 3px 10px;
   border-radius: 999px;
   cursor: pointer;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l2);
 }
-.dsh-memo-chip:hover { background: var(--dsw-alias-bg-layer-2); }
+.dsh-memo-chip:hover { background: var(--dsh-memo-hover); }
 .dsh-memo-chip[data-active] {
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
   border-color: var(--dsw-alias-border-l4);
+  background: var(--dsh-memo-hover);
   font-weight: 600;
 }
 
@@ -147,7 +174,7 @@ export const CSS_TEXT = `
   font: inherit;
   font-size: 13px;
   line-height: 1.55;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
@@ -171,7 +198,7 @@ export const CSS_TEXT = `
   min-width: 0;
   overflow: hidden;
   border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--dsw-alias-bg-layer-1);
 }
 .dsh-memo-cardMain {
@@ -209,15 +236,17 @@ export const CSS_TEXT = `
   align-items: center;
   gap: 8px;
   margin-top: auto;
-  color: var(--dsw-alias-text-3);
-  font-size: 11px;
+  color: var(--dsh-memo-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .dsh-memo-cardWeek {
   font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 5px;
-  background: var(--dsw-alias-bg-layer-2);
+  background: var(--dsh-memo-hover);
+  font-variant-numeric: tabular-nums;
 }
 .dsh-memo-cardTime { white-space: nowrap; }
 /* Archived cards stay readable but visibly settled: the muted surface and the
@@ -225,14 +254,14 @@ export const CSS_TEXT = `
    without hiding anything. */
 .dsh-memo-card[data-archived] {
   opacity: 0.72;
-  background: var(--dsw-alias-bg-layer-3);
+  background: var(--dsw-alias-interactive-bg-active, var(--dsh-memo-hover));
   border-style: dashed;
 }
 .dsh-memo-archivedTag {
   padding: 1px 6px;
   border-radius: 5px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   white-space: nowrap;
 }
 .dsh-memo-archiveHint {
@@ -240,7 +269,7 @@ export const CSS_TEXT = `
   align-items: center;
   gap: 8px;
   margin-top: 4px;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   font-size: 12px;
 }
 /* ── Split button: one control, two hit areas ── */
@@ -275,7 +304,7 @@ export const CSS_TEXT = `
 }
 .dsh-memo-splitHint {
   margin-left: 8px;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   font-size: 12px;
 }
 /* Anchored under the button: a popover surface, so it uses the overlay token
@@ -300,7 +329,7 @@ export const CSS_TEXT = `
 }
 .dsh-memo-menuGroup {
   padding: 6px 8px 4px;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -310,7 +339,7 @@ export const CSS_TEXT = `
   width: 100%;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   font: inherit;
   font-size: 12px;
   text-align: left;
@@ -323,9 +352,9 @@ export const CSS_TEXT = `
   cursor: pointer;
   position: relative;
 }
-.dsh-memo-menuItem:hover { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-text-1); }
+.dsh-memo-menuItem:hover { background: var(--dsh-memo-hover); color: var(--dsh-memo-text-1); }
 .dsh-memo-menuItem:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
-.dsh-memo-menuItem[aria-checked='true'] { color: var(--dsw-alias-text-1); }
+.dsh-memo-menuItem[aria-checked='true'] { color: var(--dsh-memo-text-1); }
 .dsh-memo-menuItem[aria-checked='true']:before {
   content: '✓';
   position: absolute;
@@ -334,12 +363,12 @@ export const CSS_TEXT = `
 }
 .dsh-memo-menuNote {
   padding: 4px 8px 6px 22px;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   font-size: 12px;
 }
 .dsh-memo-analysisModel {
   margin-bottom: 6px;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   font-size: 12px;
 }
 .dsh-memo-cardFoot {
@@ -357,7 +386,7 @@ export const CSS_TEXT = `
   appearance: none;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   padding: 6px;
   border-radius: 7px;
   cursor: pointer;
@@ -366,29 +395,39 @@ export const CSS_TEXT = `
   justify-content: center;
   line-height: 0;
 }
-.dsh-memo-iconBtn:hover { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-text-1); }
+.dsh-memo-iconBtn:hover { background: var(--dsh-memo-hover); color: var(--dsh-memo-text-1); }
 .dsh-memo-iconBtn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .dsh-memo-iconBtn:disabled { opacity: 0.4; cursor: default; }
-.dsh-memo-iconBtn--danger:hover { color: var(--dsw-alias-text-error, #d73a4a); }
-.dsh-memo-iconBtn:after {
+.dsh-memo-iconBtn--danger:hover { color: var(--dsw-alias-state-error-primary, #d73a4a); }
+.dsh-memo-iconBtn:after,
+.dsh-memo-headBtn:after {
   content: attr(data-tip);
   position: absolute;
   bottom: calc(100% + 6px);
   left: 50%;
+  z-index: 50;
   transform: translateX(-50%);
   padding: 4px 8px;
   border-radius: 6px;
-  background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.78));
-  color: var(--dsw-static-white, #fff);
+  background: var(--dsw-alias-hovercard-bg, rgba(27, 27, 28, 0.94));
+  color: var(--dsw-alias-hovercard-label-primary, #fff);
   font-size: 11px;
   line-height: 1.4;
+  font-weight: 400;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
   transition: opacity 120ms ease;
 }
+/* The header sits at the panel's top edge, so its tooltip opens downward. */
+.dsh-memo-headBtn:after {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
 .dsh-memo-iconBtn:hover:after,
-.dsh-memo-iconBtn:focus-visible:after { opacity: 1; }
+.dsh-memo-iconBtn:focus-visible:after,
+.dsh-memo-headBtn:hover:after,
+.dsh-memo-headBtn:focus-visible:after { opacity: 1; }
 
 /* ── Creator affordance (the dashed full-width row) ── */
 .dsh-memo-creator {
@@ -402,14 +441,14 @@ export const CSS_TEXT = `
   border-radius: 20px;
   border: 1px dashed var(--dsw-alias-border-l3);
   background: transparent;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 .dsh-memo-creator:hover:not(:disabled) {
   background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
 }
 .dsh-memo-creator:disabled { opacity: 0.5; cursor: default; }
 
@@ -431,13 +470,13 @@ export const CSS_TEXT = `
   padding: 6px 14px;
   border-radius: 10px;
   cursor: pointer;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l3);
 }
-.dsh-memo-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
+.dsh-memo-btn:hover:not(:disabled) { background: var(--dsh-memo-hover); }
 .dsh-memo-btn:disabled { opacity: 0.5; cursor: default; }
-.dsh-memo-btn--danger { color: var(--dsw-alias-text-error, #d73a4a); }
+.dsh-memo-btn--danger { color: var(--dsw-alias-state-error-primary, #d73a4a); }
 .dsh-memo-linkBtn {
   appearance: none;
   border: 0;
@@ -475,7 +514,7 @@ export const CSS_TEXT = `
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
 }
 .dsh-memo-pre {
   margin: 0;
@@ -487,15 +526,15 @@ export const CSS_TEXT = `
   max-height: 320px;
   overflow: auto;
 }
-.dsh-memo-hint { margin: 0; font-size: 12px; color: var(--dsw-alias-text-3); line-height: 1.6; }
+.dsh-memo-hint { margin: 0; font-size: 12px; color: var(--dsh-memo-text-3); line-height: 1.6; }
 .dsh-memo-error {
   display: flex;
   align-items: center;
   padding: 8px 12px;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-error, #d73a4a);
-  background: var(--dsw-alias-bg-error, rgba(215, 58, 74, 0.08));
-  color: var(--dsw-alias-text-error, #d73a4a);
+  border: 0.5px solid var(--dsw-alias-state-error-primary, #d73a4a);
+  background: var(--dsw-alias-interactive-bg-hover-danger, rgba(215, 58, 74, 0.08));
+  color: var(--dsw-alias-state-error-primary, #d73a4a);
   font-size: 12px;
 }
 .dsh-memo-notice {
@@ -505,15 +544,15 @@ export const CSS_TEXT = `
   padding: 8px 12px;
   border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-l2);
-  color: var(--dsw-alias-text-1);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsh-memo-text-1);
   font-size: 12px;
   line-height: 1.6;
 }
 .dsh-memo-noticeCmd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -524,7 +563,7 @@ export const CSS_TEXT = `
 .dsh-memo-empty {
   padding: 28px 16px;
   text-align: center;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   border: 1px dashed var(--dsw-alias-border-l2);
   border-radius: 16px;
 }
@@ -562,7 +601,7 @@ export const CSS_TEXT = `
   flex-wrap: wrap;
   gap: 12px;
   font-size: 12px;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
 }
 
 /* The length control lives inside the facts row, so it inherits that row's type. */
@@ -575,7 +614,7 @@ export const CSS_TEXT = `
 .dsh-memo-lengthInput {
   width: 5.5em;
   font: inherit;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
@@ -606,22 +645,22 @@ export const CSS_TEXT = `
   background: var(--dsw-alias-bg-layer-1);
   cursor: pointer;
 }
-.dsh-memo-sessionRow:hover { background: var(--dsw-alias-bg-layer-2); }
+.dsh-memo-sessionRow:hover { background: var(--dsh-memo-hover); }
 .dsh-memo-sessionRow[data-summarized] { opacity: 0.6; cursor: default; }
 .dsh-memo-sessionMain { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .dsh-memo-sessionTitle {
   font-size: 13px;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dsh-memo-sessionMeta { font-size: 11px; color: var(--dsw-alias-text-3); }
+.dsh-memo-sessionMeta { font-size: 11px; color: var(--dsh-memo-text-3); }
 .dsh-memo-sessionTag {
   padding: 1px 6px;
   border-radius: 5px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -640,7 +679,7 @@ export const CSS_TEXT = `
 .dsh-memo-sessionSelect {
   font: inherit;
   font-size: 12px;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsh-memo-text-1);
   background: var(--dsw-alias-bg-layer-1);
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
@@ -695,7 +734,7 @@ export const CSS_TEXT = `
   display: inline-block;
   font-size: 10px;
   line-height: 1;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
   transform: rotate(0deg);
   transition: transform 120ms ease;
 }
@@ -708,14 +747,14 @@ export const CSS_TEXT = `
 .dsh-memo-sessionGroupTitle {
   font-size: 12px;
   font-weight: 600;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .dsh-memo-sessionGroupCount {
   font-size: 11px;
-  color: var(--dsw-alias-text-3);
+  color: var(--dsh-memo-text-3);
 }
 .dsh-memo-sessionGroupBody {
   display: flex;
@@ -732,7 +771,7 @@ export const CSS_TEXT = `
   padding-left: 18px;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsh-memo-text-2);
   overflow-wrap: anywhere;
 }
 
@@ -759,7 +798,7 @@ export const CSS_TEXT = `
 .dsh-memo-guideKicker {
   font-size: 12px;
   font-weight: 600;
-  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
+  color: var(--dsw-alias-label-secondary, var(--dsh-memo-text-2));
 }
 .dsh-memo-guideClose {
   appearance: none;
@@ -772,11 +811,11 @@ export const CSS_TEXT = `
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-text-3));
+  color: var(--dsw-alias-label-tertiary, var(--dsh-memo-text-3));
   cursor: pointer;
 }
 .dsh-memo-guideClose:hover {
-  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+  color: var(--dsw-alias-label-primary, var(--dsh-memo-text-1));
   background: var(--dsw-alias-bg-layer-2);
 }
 .dsh-memo-guideClose:focus-visible,
@@ -800,7 +839,7 @@ export const CSS_TEXT = `
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+  color: var(--dsw-alias-label-primary, var(--dsh-memo-text-1));
   background: var(--dsw-alias-bg-layer-2);
   border: 0.5px solid var(--dsw-alias-border-l2);
 }
@@ -810,13 +849,13 @@ export const CSS_TEXT = `
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
-  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+  color: var(--dsw-alias-label-primary, var(--dsh-memo-text-1));
 }
 .dsh-memo-guideText {
   margin: 0;
   font-size: 13px;
   line-height: 1.7;
-  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
+  color: var(--dsw-alias-label-secondary, var(--dsh-memo-text-2));
   overflow-wrap: anywhere;
 }
 .dsh-memo-guideFoot {
@@ -838,7 +877,7 @@ export const CSS_TEXT = `
   margin-left: 6px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
+  color: var(--dsw-alias-label-secondary, var(--dsh-memo-text-2));
   white-space: nowrap;
 }
 /* Skip sits alone on the left; Back and the primary action stay on the right,
@@ -858,11 +897,11 @@ export const CSS_TEXT = `
   line-height: 20px;
   padding: 6px 2px;
   border-radius: 6px;
-  color: var(--dsw-alias-label-secondary, var(--dsw-alias-text-2));
+  color: var(--dsw-alias-label-secondary, var(--dsh-memo-text-2));
   cursor: pointer;
 }
 .dsh-memo-guideSkip:hover {
-  color: var(--dsw-alias-label-primary, var(--dsw-alias-text-1));
+  color: var(--dsw-alias-label-primary, var(--dsh-memo-text-1));
   text-decoration: underline;
   text-underline-offset: 3px;
 }

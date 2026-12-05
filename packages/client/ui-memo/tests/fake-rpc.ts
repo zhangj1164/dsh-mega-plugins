@@ -29,6 +29,14 @@ export interface FakeRpcOptions {
   readonly weeks?: Record<string, { entries: { id: string; content: string; createdAt: number }[] }>
   /** Current ISO week id used when a week must be created. */
   readonly currentWeekId?: string
+  /**
+   * The instant the fake treats as now.
+   *
+   * Defaults to the real clock. A test pins it when the answer depends on the
+   * weekday — the period labels follow the Thursday rule, which used to differ
+   * between Friday–Sunday and the rest of the week.
+   */
+  readonly now?: Date
   /** Fail every call with this error. */
   readonly failWith?: { code: string; message: string }
   /**
@@ -214,9 +222,13 @@ function buildPeriods(period: MemoAnalysisPeriod, limit: number, now: Date): Mem
 
   // The host marks as current the period that owns this week: the label of the
   // week's Thursday, not of the instant itself, so a Monday whose week the next
-  // month owns still resolves to that month.
+  // month owns still resolves to that month. Take the Thursday of the week that
+  // contains `now`, not the next Thursday: the forward-only modulo lands a week
+  // ahead on Friday, Saturday, and Sunday and would name the current period with
+  // next week's month or quarter.
+  const toThursday = (4 - now.getDay() + 7) % 7
   const thursdayOfWeek = new Date(now)
-  thursdayOfWeek.setDate(now.getDate() + ((4 - now.getDay() + 7) % 7))
+  thursdayOfWeek.setDate(now.getDate() + (toThursday > 3 ? toThursday - 7 : toThursday))
   const currentLabel = labelFor(thursdayOfWeek)
   const entries: MemoPeriodEntry[] = []
   for (let index = 0; index < limit; index += 1) {
@@ -242,7 +254,7 @@ function buildPeriods(period: MemoAnalysisPeriod, limit: number, now: Date): Mem
  * @returns the fake channel.
  */
 export function createFakeRpc(options: FakeRpcOptions = {}): FakeRpc {
-  const now = new Date()
+  const now = options.now ?? new Date()
   const currentWeekId = options.currentWeekId ?? isoWeekId(now)
   const weeks = new Map<string, MemoWeek>()
   for (const [weekId, seed] of Object.entries(options.weeks ?? {})) {
