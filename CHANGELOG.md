@@ -6,6 +6,13 @@ Earlier releases are not backfilled here. `git log` and `npm view <package> time
 
 ## 2026-12-06
 
+### @zhangj1164/dsh-client-ui-memo 0.7.6
+
+**Changed**
+
+- The model menu beside **AI analysis** now copies the shell's own model picker instead of a home-grown list: a 4px-padded card on `bg-overlay` with 13/18 text in 34px rows, hover on `interactive-bg-hover`, a trailing 14px check on the route in effect, and `z-index: 1100` so it sits above the shell's floating layers ([#240](https://github.com/zhangj1164/dsh-mega-plugins/pull/240)).
+- The card grows towards whichever side of the caret has more room and caps its width to that room, so it no longer runs off either edge of a 380px sidebar; it still flips above the caret when there is no space below, and a name that does not fit ellipsises inside its row ([#240](https://github.com/zhangj1164/dsh-mega-plugins/pull/240)).
+
 ### @zhangj1164/dsh-client-ui-memo 0.7.5
 
 **Fixed**
