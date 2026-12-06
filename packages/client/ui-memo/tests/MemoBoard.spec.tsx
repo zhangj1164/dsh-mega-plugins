@@ -842,6 +842,29 @@ describe('MemoBoard model switcher', () => {
     expect(itemLabel(`${zh.followDefault} (test-provider · test-model)`).getAttribute('aria-checked')).toBe('true')
   })
 
+  it('marks the route in effect with a trailing check, not a leading glyph', async () => {
+    await renderBoard(seedWeek(['work']))
+
+    fireEvent.click(caret())
+    const rows = menuItems()
+    // Every row keeps the trailing column so labels line up, and only the row
+    // in effect carries the check, the way the shell's own model picker marks it.
+    for (const row of rows) {
+      expect(row.querySelector('.dsh-memo-menuLabel')?.textContent).toBeTruthy()
+      expect(row.querySelector('.dsh-memo-menuCheck')).toBeTruthy()
+    }
+    const marked = rows.filter(row => row.querySelector('.dsh-memo-menuCheck svg') !== null)
+    expect(marked).toHaveLength(1)
+    expect(marked[0].getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.click(itemLabel('Test Model Pro (test-model-pro)'))
+    fireEvent.click(caret())
+    const moved = menuItems().filter(row => row.querySelector('.dsh-memo-menuCheck svg') !== null)
+    expect(moved).toHaveLength(1)
+    expect(moved[0].getAttribute('aria-checked')).toBe('true')
+    expect(moved[0].textContent).toContain('Test Model Pro')
+  })
+
   it('pins the chosen model and sends it with its provider on the next analysis', async () => {
     const { rpc } = await renderBoard(seedWeek(['work']))
 

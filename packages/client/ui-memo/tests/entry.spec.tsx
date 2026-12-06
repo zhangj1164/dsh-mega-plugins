@@ -187,8 +187,11 @@ describe('ui-memo client entry point', () => {
     expect(bodies('.dsh-memo-split .dsh-memo-splitCaret')).toContain('border-radius')
     // And the caret is still set off from the run half.
     expect(bodies('.dsh-memo-split .dsh-memo-splitCaret')).toContain('border-left')
+    // The card no longer anchors inside the panel at all: it is fixed and
+    // portalled, so no ancestor's overflow can clip it.
+    expect(bodies('.dsh-memo-menu')).toContain('position: fixed')
     // A wrapped menu entry reads as two routes.
-    expect(bodies('.dsh-memo-menuItem')).toContain('nowrap')
+    expect(bodies('.dsh-memo-menuLabel')).toContain('nowrap')
     for (const dispose of effects) dispose()
   })
 
