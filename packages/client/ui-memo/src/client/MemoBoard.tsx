@@ -701,8 +701,8 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
 interface MenuBox {
   /** Left edge, clamped so the menu never leaves the viewport. */
   readonly left: number
-  /** Width, at least the caret's width and never wider than the viewport. */
-  readonly width: number
+  /** Width cap for this placement, so the card cannot run off either edge. */
+  readonly maxWidth: number
   /** Height cap for the open menu, so a long provider list scrolls inside it. */
   readonly maxHeight: number
   /** Distance from the viewport top, or null when the menu opens upwards. */
@@ -715,28 +715,70 @@ interface MenuBox {
  * Measure where the model menu should sit for the caret's current rect.
  *
  * The menu is portalled to the document body, so the panel's scroll box and the
- * sidebar column no longer clip it. It opens downwards by default and flips
- * above the caret when the controls sit near the bottom of a short viewport,
- * which is the case in a 380px sidebar with a result card open.
+ * sidebar column no longer clip it. It grows towards whichever side of the
+ * caret has more room and caps its own width to that room, like the shell's
+ * model picker caps to the viewport; the cap is what keeps a long model name
+ * inside a 380px sidebar instead of pushing the card off screen.
+ *
+ * It opens downwards by default and flips above the caret when the controls sit
+ * near the bottom of a short viewport, which is the case in a 380px sidebar with
+ * a result card open.
  */
 function placeMenu(anchor: HTMLElement): MenuBox {
   const rect = anchor.getBoundingClientRect()
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
-  const width = Math.min(400, Math.max(240, rect.width), viewportWidth - 16)
-  const left = Math.min(Math.max(8, rect.right - width), Math.max(8, viewportWidth - width - 8))
+  const roomRight = viewportWidth - rect.left - 8
+  const roomLeft = rect.right - 8
+  const opensRight = roomRight >= roomLeft
+  const maxWidth = Math.max(160, Math.min(420, opensRight ? roomRight : roomLeft))
+  const left = opensRight
+    ? Math.min(rect.left, viewportWidth - maxWidth - 8)
+    : Math.max(8, rect.right - maxWidth)
   const below = viewportHeight - rect.bottom - 8
   const above = rect.top - 8
   const opensUp = below < 200 && above > below
   const room = opensUp ? above : below
   return {
     left,
-    width,
-    maxHeight: Math.max(120, Math.min(320, room)),
+    maxWidth,
+    maxHeight: Math.max(120, Math.min(360, room)),
     top: opensUp ? null : rect.bottom + 6,
     bottom: opensUp ? viewportHeight - rect.top + 6 : 0,
   }
 }
+
+/** The trailing mark of the selected route, matching the shell's model picker. */
+const MENU_CHECK: React.ReactElement = React.createElement('svg', {
+  width: 14,
+  height: 14,
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.6,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': 'true',
+}, React.createElement('path', { d: 'M3.5 8.5l3 3 6-7' }))
+
+/**
+ * One row of the model menu: the label takes the free width and ellipsises, the
+ * check sits at the trailing edge only for the route in effect.
+ */
+function menuRow(key: string, label: string, checked: boolean, onSelect: () => void): React.ReactElement {
+  return React.createElement('button', {
+    key,
+    type: 'button',
+    role: 'menuitemradio',
+    className: 'dsh-memo-menuItem',
+    'aria-checked': checked ? 'true' : 'false',
+    onClick: onSelect,
+  },
+  React.createElement('span', { className: 'dsh-memo-menuLabel' }, label),
+  React.createElement('span', { className: 'dsh-memo-menuCheck', 'aria-hidden': 'true' },
+    checked ? MENU_CHECK : null))
+}
+
 
 /** Props of {@link ModelSplitButton}. */
 interface ModelSplitButtonProps {
@@ -857,14 +899,7 @@ function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonPr
   }
 
   const items: React.ReactElement[] = [
-    React.createElement('button', {
-      key: 'follow-default',
-      type: 'button',
-      role: 'menuitemradio',
-      className: 'dsh-memo-menuItem',
-      'aria-checked': choice === undefined ? 'true' : 'false',
-      onClick: () => choose(undefined),
-    }, `${t('followDefault')} (${defaultLabel})`),
+    menuRow('follow-default', `${t('followDefault')} (${defaultLabel})`, choice === undefined, () => choose(undefined)),
   ]
   for (const provider of view.providers) {
     items.push(React.createElement('div', {
@@ -886,14 +921,12 @@ function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonPr
     }
     for (const model of models) {
       const selected = choice !== undefined && choice.provider === provider.id && choice.model === model.id
-      items.push(React.createElement('button', {
-        key: `model:${provider.id}:${model.id}`,
-        type: 'button',
-        role: 'menuitemradio',
-        className: 'dsh-memo-menuItem',
-        'aria-checked': selected ? 'true' : 'false',
-        onClick: () => choose({ provider: provider.id, model: model.id }),
-      }, modelLabel(model)))
+      items.push(menuRow(
+        `model:${provider.id}:${model.id}`,
+        modelLabel(model),
+        selected,
+        () => choose({ provider: provider.id, model: model.id }),
+      ))
     }
   }
 
@@ -902,8 +935,8 @@ function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonPr
   const menuStyle: React.CSSProperties | undefined = menuBox === null
     ? undefined
     : menuBox.top === null
-      ? { left: menuBox.left, width: menuBox.width, maxHeight: menuBox.maxHeight, bottom: menuBox.bottom }
-      : { left: menuBox.left, width: menuBox.width, maxHeight: menuBox.maxHeight, top: menuBox.top }
+      ? { left: menuBox.left, maxWidth: menuBox.maxWidth, maxHeight: menuBox.maxHeight, bottom: menuBox.bottom }
+      : { left: menuBox.left, maxWidth: menuBox.maxWidth, maxHeight: menuBox.maxHeight, top: menuBox.top }
 
   return React.createElement('div', { className: 'dsh-memo-split' },
     React.createElement('button', {

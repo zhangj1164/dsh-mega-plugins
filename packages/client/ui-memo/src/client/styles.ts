@@ -320,58 +320,82 @@ export const CSS_TEXT = `
    (and by the sidebar column), so its lower half could not be reached. It is a
    popover surface, so it uses the overlay token the theme documents for exactly
    this and scrolls rather than overflowing when many models are registered. */
+/* The menu card mirrors the shell's own model picker (ui-model-selection): a
+   4px padded surface on the elevated overlay material, its width driven by the
+   rows and capped like that picker, so a long model name ellipsises instead of
+   widening the card past the viewport. placeMenu fixes it and right-aligns it to
+   the caret; the card scrolls its own rows when the provider list is long. */
 .dsh-memo-menu {
   position: fixed;
-  z-index: 60;
+  z-index: 1100;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  max-width: 400px;
-  max-height: 320px;
-  overflow: auto;
-  padding: 6px;
+  width: max-content;
+  min-width: min(240px, calc(100vw - 16px));
+  max-width: min(420px, calc(100vw - 16px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 4px;
   border-radius: 12px;
-  border: 0.5px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l1, var(--dsw-alias-border-l2));
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
   box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, 0.18));
+  color: var(--dsh-memo-text-1);
+  scrollbar-width: thin;
 }
 .dsh-memo-menuGroup {
-  padding: 6px 8px 4px;
+  padding: 8px 8px 4px;
   color: var(--dsh-memo-text-3);
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  line-height: 16px;
 }
 .dsh-memo-menuItem {
   appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
+  min-height: 34px;
+  padding: 5px 7px;
   border: 0;
+  border-radius: 8px;
   background: transparent;
-  color: var(--dsh-memo-text-2);
+  color: var(--dsh-memo-text-1);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 18px;
   text-align: left;
-  /* One row per route: a wrapped label reads as two entries. */
-  white-space: nowrap;
+  cursor: pointer;
+}
+.dsh-memo-menuItem:hover { background: var(--dsh-memo-hover); }
+.dsh-memo-menuItem:focus-visible {
+  background: var(--dsh-memo-hover);
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+/* One row per route: a wrapped label would read as two entries. */
+.dsh-memo-menuLabel {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 6px 8px 6px 22px;
-  border-radius: 8px;
-  cursor: pointer;
-  position: relative;
+  white-space: nowrap;
 }
-.dsh-memo-menuItem:hover { background: var(--dsh-memo-hover); color: var(--dsh-memo-text-1); }
-.dsh-memo-menuItem:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
-.dsh-memo-menuItem[aria-checked='true'] { color: var(--dsh-memo-text-1); }
-.dsh-memo-menuItem[aria-checked='true']:before {
-  content: '✓';
-  position: absolute;
-  left: 8px;
-  color: var(--dsw-alias-brand-primary);
+/* The trailing check marks the route in effect, as the shell's picker does;
+   an unchecked row keeps the column so labels stay aligned. */
+.dsh-memo-menuCheck {
+  flex: 0 0 14px;
+  display: grid;
+  place-items: center;
+  color: var(--dsh-memo-text-1);
 }
+.dsh-memo-menuCheck:empty { visibility: hidden; }
 .dsh-memo-menuNote {
-  padding: 4px 8px 6px 22px;
+  padding: 6px 7px;
   color: var(--dsh-memo-text-3);
   font-size: 12px;
+  line-height: 18px;
 }
 .dsh-memo-analysisModel {
   margin-bottom: 6px;
