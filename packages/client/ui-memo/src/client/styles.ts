@@ -30,7 +30,15 @@ export const CSS_TEXT = `
   display: flex;
   flex-direction: column;
   gap: 14px;
-  /* A main panel: it owns its own insets now that no settings modal wraps it. */
+  /* A main panel: it owns its own insets now that no settings modal wraps it.
+     It also owns its scrolling. The shell's .mainPanel is a flex column that
+     clips its overflow, so without flex + min-height + overflow-y here a board
+     taller than the viewport (an analysis result, the issue editor) is simply
+     unreachable. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 20px 24px;
   color: var(--dsh-memo-text-1);
   font-size: 13px;
@@ -307,17 +315,16 @@ export const CSS_TEXT = `
   color: var(--dsh-memo-text-3);
   font-size: 12px;
 }
-/* Anchored under the button: a popover surface, so it uses the overlay token
-   the theme documents for exactly this, and scrolls rather than overflowing
-   the panel when a deployment registers many models. */
+/* Portalled to the document body and positioned from the caret's viewport
+   rect: an absolutely positioned menu was clipped by the panel's scroll box
+   (and by the sidebar column), so its lower half could not be reached. It is a
+   popover surface, so it uses the overlay token the theme documents for exactly
+   this and scrolls rather than overflowing when many models are registered. */
 .dsh-memo-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 30;
+  position: fixed;
+  z-index: 60;
   display: flex;
   flex-direction: column;
-  min-width: 240px;
   max-width: 400px;
   max-height: 320px;
   overflow: auto;
@@ -450,6 +457,7 @@ export const CSS_TEXT = `
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsh-memo-text-1);
 }
+.dsh-memo-creator:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .dsh-memo-creator:disabled { opacity: 0.5; cursor: default; }
 
 /* ── Toolbar and results ── */
@@ -475,6 +483,7 @@ export const CSS_TEXT = `
   border: 0.5px solid var(--dsw-alias-border-l3);
 }
 .dsh-memo-btn:hover:not(:disabled) { background: var(--dsh-memo-hover); }
+.dsh-memo-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .dsh-memo-btn:disabled { opacity: 0.5; cursor: default; }
 .dsh-memo-btn--danger { color: var(--dsw-alias-state-error-primary, #d73a4a); }
 .dsh-memo-linkBtn {
@@ -488,6 +497,7 @@ export const CSS_TEXT = `
   cursor: pointer;
   margin-left: 8px;
 }
+.dsh-memo-linkBtn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 
 .dsh-memo-result {
   display: flex;
@@ -516,6 +526,8 @@ export const CSS_TEXT = `
   font-weight: 600;
   color: var(--dsh-memo-text-2);
 }
+/* One scroll region: the board scrolls, so a long body must not trap the wheel
+   in an inner scroller. */
 .dsh-memo-pre {
   margin: 0;
   white-space: pre-wrap;
@@ -523,8 +535,6 @@ export const CSS_TEXT = `
   font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 12px;
   line-height: 1.6;
-  max-height: 320px;
-  overflow: auto;
 }
 .dsh-memo-hint { margin: 0; font-size: 12px; color: var(--dsh-memo-text-3); line-height: 1.6; }
 .dsh-memo-error {
