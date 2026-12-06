@@ -15,6 +15,7 @@
  */
 
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import type {
   MemoAnalysisType,
   MemoArchivedSession,
@@ -696,6 +697,47 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
   )
 }
 
+/** Where the portalled model menu sits, in viewport coordinates. */
+interface MenuBox {
+  /** Left edge, clamped so the menu never leaves the viewport. */
+  readonly left: number
+  /** Width, at least the caret's width and never wider than the viewport. */
+  readonly width: number
+  /** Height cap for the open menu, so a long provider list scrolls inside it. */
+  readonly maxHeight: number
+  /** Distance from the viewport top, or null when the menu opens upwards. */
+  readonly top: number | null
+  /** Distance from the viewport bottom, used only when the menu opens upwards. */
+  readonly bottom: number
+}
+
+/**
+ * Measure where the model menu should sit for the caret's current rect.
+ *
+ * The menu is portalled to the document body, so the panel's scroll box and the
+ * sidebar column no longer clip it. It opens downwards by default and flips
+ * above the caret when the controls sit near the bottom of a short viewport,
+ * which is the case in a 380px sidebar with a result card open.
+ */
+function placeMenu(anchor: HTMLElement): MenuBox {
+  const rect = anchor.getBoundingClientRect()
+  const viewportWidth = window.innerWidth
+  const viewportHeight = window.innerHeight
+  const width = Math.min(400, Math.max(240, rect.width), viewportWidth - 16)
+  const left = Math.min(Math.max(8, rect.right - width), Math.max(8, viewportWidth - width - 8))
+  const below = viewportHeight - rect.bottom - 8
+  const above = rect.top - 8
+  const opensUp = below < 200 && above > below
+  const room = opensUp ? above : below
+  return {
+    left,
+    width,
+    maxHeight: Math.max(120, Math.min(320, room)),
+    top: opensUp ? null : rect.bottom + 6,
+    bottom: opensUp ? viewportHeight - rect.top + 6 : 0,
+  }
+}
+
 /** Props of {@link ModelSplitButton}. */
 interface ModelSplitButtonProps {
   /** The controller that records and applies the chosen route. */
@@ -727,6 +769,7 @@ interface ModelSplitButtonProps {
  */
 function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonProps): React.ReactElement {
   const [open, setOpen] = React.useState(false)
+  const [menuBox, setMenuBox] = React.useState<MenuBox | null>(null)
   const caret = React.useRef<HTMLButtonElement | null>(null)
   const menu = React.useRef<HTMLDivElement | null>(null)
 
@@ -761,6 +804,23 @@ function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonPr
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  // The menu is fixed to the viewport, so it follows the caret while the panel
+  // or the page scrolls, and when the window changes size. Capture catches the
+  // panel's own scroll, which does not bubble to the window.
+  React.useLayoutEffect(() => {
+    if (!open) return undefined
+    const place = (): void => {
+      if (caret.current !== null) setMenuBox(placeMenu(caret.current))
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
     }
   }, [open])
 
@@ -837,6 +897,14 @@ function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonPr
     }
   }
 
+  // The menu is fixed to the viewport, so its box is chosen at open time and on
+  // every scroll/resize; the style is null only for the frame before that.
+  const menuStyle: React.CSSProperties | undefined = menuBox === null
+    ? undefined
+    : menuBox.top === null
+      ? { left: menuBox.left, width: menuBox.width, maxHeight: menuBox.maxHeight, bottom: menuBox.bottom }
+      : { left: menuBox.left, width: menuBox.width, maxHeight: menuBox.maxHeight, top: menuBox.top }
+
   return React.createElement('div', { className: 'dsh-memo-split' },
     React.createElement('button', {
       type: 'button',
@@ -855,16 +923,25 @@ function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonPr
       // The route in effect is a tooltip rather than a caption: following the
       // deployment's default is the normal case, so it needs no permanent label.
       title: switchable ? effectiveLabel : (view.catalogError ?? t('noModelRoute')),
-      onClick: () => setOpen(current => !current),
+      onClick: () => {
+        if (open) {
+          setOpen(false)
+          return
+        }
+        // Measure before the first render, so the menu never flashes at 0,0.
+        if (caret.current !== null) setMenuBox(placeMenu(caret.current))
+        setOpen(true)
+      },
     }, '\u25be'),
-    open && switchable
-      ? React.createElement('div', {
+    open && switchable && menuBox !== null
+      ? createPortal(React.createElement('div', {
           ref: menu,
           className: 'dsh-memo-menu',
           role: 'menu',
           'aria-label': t('modelLabel'),
           onKeyDown: onMenuKeyDown,
-        }, ...items)
+          style: menuStyle,
+        }, ...items), document.body)
       : null,
     switchable
       ? null
@@ -948,6 +1025,26 @@ function CardAction({ tip, path, onClick, disabled, danger = false }: {
 }
 
 /** Read-only detail view of one card. */
+/**
+ * Close a modal when Escape is pressed.
+ *
+ * The cards and the toolbar all open a modal, and a modal that cannot be
+ * dismissed from the keyboard traps anyone who reached it with Tab.
+ * @param onClose - the dialog's own close action.
+ */
+function useDialogEscape(onClose: () => void): void {
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => { document.removeEventListener('keydown', onKeyDown) }
+  }, [onClose])
+}
+
+/** Read-only detail dialog for one card. */
 function DetailDialog({ card, t, archived, onClose, onEdit, onUnarchive }: {
   card: MemoCard
   t: Translate
@@ -956,6 +1053,7 @@ function DetailDialog({ card, t, archived, onClose, onEdit, onUnarchive }: {
   onEdit: () => void
   onUnarchive: () => void
 }): React.ReactElement {
+  useDialogEscape(onClose)
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation', onClick: onClose },
     React.createElement('div', {
       className: 'dsh-memo-dialog',
@@ -993,6 +1091,7 @@ function EditDialog({ text, busy, t, onChange, onCancel, onConfirm }: {
   onCancel: () => void
   onConfirm: () => void
 }): React.ReactElement {
+  useDialogEscape(onCancel)
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
     React.createElement('div', {
       className: 'dsh-memo-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('editEntry'),
@@ -1025,6 +1124,7 @@ function ConfirmDialog({ message, confirmLabel, cancelLabel, busy, onCancel, onC
   onCancel: () => void
   onConfirm: () => void
 }): React.ReactElement {
+  useDialogEscape(onCancel)
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
     React.createElement('div', {
       className: 'dsh-memo-dialog', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': confirmLabel,
@@ -1200,6 +1300,8 @@ function SessionSummaryDialog({
     }
     setFailures(failed)
   }
+
+  useDialogEscape(onClose)
 
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
     React.createElement('div', {

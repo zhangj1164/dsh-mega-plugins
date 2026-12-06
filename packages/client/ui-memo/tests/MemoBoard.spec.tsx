@@ -305,6 +305,32 @@ describe('MemoBoard cards', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('closes the detail dialog on Escape', async () => {
+    await renderBoard(seedWeek(['detail me']))
+    fireEvent.click(within(cards()[0]!).getAllByRole('button', { name: zh.viewCard })[0]!)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('cancels an edit on Escape without changing the card', async () => {
+    const { controller } = await renderBoard(seedWeek(['before']))
+    fireEvent.click(within(cards()[0]!).getByRole('button', { name: zh.editEntry }))
+    fireEvent.change(screen.getByRole('textbox', { name: zh.editEntry }), { target: { value: 'discarded' } })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(controller.getSnapshot().cards[0]?.content).toBe('before')
+  })
+
+  it('cancels a delete confirmation on Escape', async () => {
+    const { controller } = await renderBoard(seedWeek(['safe']))
+    fireEvent.click(within(cards()[0]!).getByRole('button', { name: zh.deleteEntry }))
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(controller.getSnapshot().cards).toHaveLength(1)
+  })
+
   it('edits a card through the dialog', async () => {
     const { controller } = await renderBoard(seedWeek(['before']))
 
@@ -867,11 +893,16 @@ describe('MemoBoard model switcher', () => {
     expect(rpc.calls.find(call => call.endpoint === 'memo/analyze')?.request.model).toBeUndefined()
   })
 
+  it('renders the model menu outside the panel so a scroll box cannot clip it', async () => {
+    await renderBoard(seedWeek(['work']))
+    fireEvent.click(caret())
+    expect(screen.getByRole('menu').parentElement).toBe(document.body)
+  })
+
   it('closes on Escape and hands focus back to the caret', async () => {
     await renderBoard()
     fireEvent.click(caret())
     expect(screen.queryByRole('menu')).not.toBeNull()
-
     fireEvent.keyDown(document, { key: 'Escape' })
 
     expect(screen.queryByRole('menu')).toBeNull()

@@ -15,18 +15,18 @@ export const CSS_TEXT = `
   flex-direction: column;
   gap: 24px;
   padding: 4px 0 32px;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsw-alias-label-primary);
   font-size: 14px;
   line-height: 20px;
 }
 .dsh-memo-settings-header { display: flex; flex-direction: column; gap: 6px; }
 .dsh-memo-settings-heading { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
-.dsh-memo-settings-description { margin: 0; color: var(--dsw-alias-text-2); font-size: 13px; line-height: 20px; }
-.dsh-memo-settings-muted { margin: 0; color: var(--dsw-alias-text-2); }
+.dsh-memo-settings-description { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 20px; }
+.dsh-memo-settings-muted { margin: 0; color: var(--dsw-alias-label-secondary); }
 .dsh-memo-settings-group { display: flex; flex-direction: column; gap: 4px; }
 .dsh-memo-settings-groupTitle {
   margin: 0 0 4px;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -47,12 +47,12 @@ export const CSS_TEXT = `
   padding: 0 6px;
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: 999px;
-  color: var(--dsw-alias-text-2);
+  color: var(--dsw-alias-label-secondary);
   font-size: 11px;
   line-height: 16px;
 }
-.dsh-memo-settings-hint { margin: 0; color: var(--dsw-alias-text-3); font-size: 12px; line-height: 18px; }
-.dsh-memo-settings-error { margin: 0; color: var(--dsw-alias-brand-primary); font-size: 12px; line-height: 18px; }
+.dsh-memo-settings-hint { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.dsh-memo-settings-error { margin: 0; color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 18px; }
 .dsh-memo-settings-control { display: flex; align-items: center; gap: 8px; flex: 0 0 300px; }
 .dsh-memo-settings-input,
 .dsh-memo-settings-select,
@@ -64,7 +64,7 @@ export const CSS_TEXT = `
   background: var(--dsw-alias-bg-layer-2);
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: 8px;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsw-alias-label-primary);
   font: inherit;
 }
 .dsh-memo-settings-textarea { resize: vertical; font-family: inherit; line-height: 18px; }
@@ -73,7 +73,7 @@ export const CSS_TEXT = `
 .dsh-memo-settings-select:focus-visible,
 .dsh-memo-settings-textarea:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .dsh-memo-settings-input[aria-invalid='true'],
-.dsh-memo-settings-textarea[aria-invalid='true'] { border-color: var(--dsw-alias-brand-primary); }
+.dsh-memo-settings-textarea[aria-invalid='true'] { border-color: var(--dsw-alias-state-error-primary); }
 .dsh-memo-settings-input:disabled,
 .dsh-memo-settings-select:disabled,
 .dsh-memo-settings-textarea:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -85,21 +85,30 @@ export const CSS_TEXT = `
   background: var(--dsw-alias-bg-layer-2);
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: 8px;
-  color: var(--dsw-alias-text-1);
+  color: var(--dsw-alias-label-primary);
   font: inherit;
   cursor: pointer;
 }
 .dsh-memo-settings-save {
   background: var(--dsw-alias-brand-primary);
   border-color: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary-foreground);
 }
+.dsh-memo-settings-reset:focus-visible,
+.dsh-memo-settings-discard:focus-visible,
+.dsh-memo-settings-save:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .dsh-memo-settings-reset:disabled,
 .dsh-memo-settings-discard:disabled,
 .dsh-memo-settings-save:disabled { opacity: 0.5; cursor: not-allowed; }
 .dsh-memo-settings-actions { display: flex; align-items: center; gap: 12px; }
 .dsh-memo-settings-actionGroup { display: flex; align-items: center; gap: 12px; margin-left: auto; }
-.dsh-memo-settings-notice { color: var(--dsw-alias-text-2); font-size: 12px; }
+.dsh-memo-settings-notice { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+/* The page also renders in a narrow settings pane: stack the copy above the
+   control instead of squeezing both into one 300px row. */
+@media (max-width: 560px) {
+  .dsh-memo-settings-row { flex-direction: column; gap: 10px; }
+  .dsh-memo-settings-control { flex: 1 1 auto; width: 100%; }
+}
 /* The page-level tool at the leading edge of the action row: an icon button,
    because its label lives in the dialog it opens. */
 .dsh-memo-settings-iconButton {
@@ -218,7 +227,7 @@ export const CSS_TEXT = `
 .dsh-memo-update-divider {
   margin: 22px 0 20px;
   border: none;
-  border-top: 0.5px solid var(--dsw-alias-separator-primary);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
 .dsh-memo-update-manual { display: flex; flex-direction: column; gap: 8px; }
 .dsh-memo-update-manualTitle {
