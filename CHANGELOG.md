@@ -4,6 +4,34 @@ Notable changes to the packages published from this repository. Entries are grou
 
 Earlier releases are not backfilled here. `git log` and `npm view <package> time --json` are the record for those.
 
+## 2026-12-06
+
+### @zhangj1164/dsh-client-ui-memo 0.7.5
+
+**Fixed**
+
+- The board scrolls again. The shell renders the panel into a flex column whose parent hides overflow, so a board taller than the viewport was clipped with no scrollbar; `.dsh-memo` is now a bounded flex child with its own `overflow-y: auto` ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+- The model menu renders into `document.body` as a fixed layer, clamped to the viewport and flipped upwards when the caret sits near the bottom. Anchored inside the panel it was cut off: at 420×900 the third model fell below the visible edge ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+- Long log-analysis text no longer forms its own scroller. Without the inner `max-height` and `overflow`, the wheel scrolls the board instead of trapping in the body ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+- Detail, edit, delete-confirmation and session-summary dialogs close on Escape ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+- Buttons, the card creator and link buttons show a focus ring ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+
+**Changed**
+
+- Source files are stored with LF line endings; [#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234) merged four of them as CRLF and [#236](https://github.com/zhangj1164/dsh-mega-plugins/pull/236) normalized them. No behaviour change.
+
+### @zhangj1164/dsh-client-ui-memo-settings 0.3.2
+
+**Fixed**
+
+- The page referenced `--dsw-alias-text-1/2/3` and `--dsw-alias-separator-primary`, none of which the shell declares, so headings, labels, hints and errors all inherited one colour and separators never drew. The styles now bind `label-primary`, `label-secondary` and `border-l2`, put error borders on `state-error-primary`, and paint the Save label with `label-primary-foreground` ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+- Reset, Discard and Save show a focus ring ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+- Below 560px each row stacks and the control fills the width instead of squeezing against the fixed 300px column ([#234](https://github.com/zhangj1164/dsh-mega-plugins/pull/234)).
+
+### Not released
+
+- `@zhangj1164/dsh-github-issue` and `@zhangj1164/dsh-openwiki-visualize` had no commits since their last publish. `@zhangj1164/dsh-memo` and `@zhangj1164/dsh-telemetry` carry only the `@deepseek-ai/schemastery` lower bound from [#185](https://github.com/zhangj1164/dsh-mega-plugins/pull/185), which a published `^3.18.4` already resolves.
+
 ## 2026-12-05
 
 ### @zhangj1164/dsh-client-ui-memo 0.7.4
