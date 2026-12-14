@@ -1057,7 +1057,6 @@ function CardAction({ tip, path, onClick, disabled, danger = false }: {
   }, React.createElement(Icon, { path }))
 }
 
-/** Read-only detail view of one card. */
 /**
  * Close a modal when Escape is pressed.
  *
@@ -1077,6 +1076,58 @@ function useDialogEscape(onClose: () => void): void {
   }, [onClose])
 }
 
+/**
+ * Keep keyboard focus inside an open dialog and hand it back on close.
+ *
+ * The overlay covers the board, but a plain Tab still walks into the buttons
+ * behind it: the dialog never becomes the focus context on its own. This moves
+ * focus onto the dialog when it opens, wraps Tab at the first and last control,
+ * and restores the trigger when the dialog closes.
+ * @param dialog - the dialog element that owns the focus ring.
+ * @param initial - the control to focus first; the dialog itself by default.
+ */
+function useDialogFocus(
+  dialog: React.RefObject<HTMLDivElement | null>,
+  initial?: React.RefObject<HTMLElement | null>,
+): void {
+  React.useEffect(() => {
+    const node = dialog.current
+    if (node === null) return
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // A collapsed group hides its rows with display:none, and those rows must
+    // not join the ring. A document without layout (jsdom) reports no offset
+    // parent for anything, so only apply the filter when layout exists.
+    const laidOut = document.documentElement.clientWidth > 0
+    /** The controls a Tab may reach, in document order. */
+    const controls = (): HTMLElement[] => Array.from(node.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href]',
+    )).filter(control => !laidOut || control.offsetParent !== null)
+    ;(initial?.current ?? node).focus()
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Tab') return
+      const list = controls()
+      if (list.length === 0) { event.preventDefault(); return }
+      const first = list[0]
+      const last = list[list.length - 1]
+      const active = document.activeElement
+      if (event.shiftKey && (active === first || active === node || !node.contains(active))) {
+        event.preventDefault()
+        last.focus()
+        return
+      }
+      if (!event.shiftKey && (active === last || !node.contains(active))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    node.addEventListener('keydown', onKeyDown)
+    return () => {
+      node.removeEventListener('keydown', onKeyDown)
+      previous?.focus()
+    }
+  }, [dialog, initial])
+}
+
 /** Read-only detail dialog for one card. */
 function DetailDialog({ card, t, archived, onClose, onEdit, onUnarchive }: {
   card: MemoCard
@@ -1086,9 +1137,13 @@ function DetailDialog({ card, t, archived, onClose, onEdit, onUnarchive }: {
   onEdit: () => void
   onUnarchive: () => void
 }): React.ReactElement {
+  const dialog = React.useRef<HTMLDivElement | null>(null)
   useDialogEscape(onClose)
+  useDialogFocus(dialog)
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation', onClick: onClose },
     React.createElement('div', {
+      ref: dialog,
+      tabIndex: -1,
       className: 'dsh-memo-dialog',
       role: 'dialog',
       'aria-modal': 'true',
@@ -1124,13 +1179,19 @@ function EditDialog({ text, busy, t, onChange, onCancel, onConfirm }: {
   onCancel: () => void
   onConfirm: () => void
 }): React.ReactElement {
+  const dialog = React.useRef<HTMLDivElement | null>(null)
+  const field = React.useRef<HTMLTextAreaElement | null>(null)
   useDialogEscape(onCancel)
+  useDialogFocus(dialog, field)
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
     React.createElement('div', {
+      ref: dialog,
+      tabIndex: -1,
       className: 'dsh-memo-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('editEntry'),
     },
       React.createElement('h3', { className: 'dsh-memo-subtitle' }, t('editEntry')),
       React.createElement('textarea', {
+        ref: field,
         className: 'dsh-memo-input',
         value: text,
         'aria-label': t('editEntry'),
@@ -1157,9 +1218,15 @@ function ConfirmDialog({ message, confirmLabel, cancelLabel, busy, onCancel, onC
   onCancel: () => void
   onConfirm: () => void
 }): React.ReactElement {
+  const dialog = React.useRef<HTMLDivElement | null>(null)
+  const cancel = React.useRef<HTMLButtonElement | null>(null)
   useDialogEscape(onCancel)
+  // A destructive confirm opens with focus on the way out, not on the action.
+  useDialogFocus(dialog, cancel)
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
     React.createElement('div', {
+      ref: dialog,
+      tabIndex: -1,
       className: 'dsh-memo-dialog', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': confirmLabel,
     },
       React.createElement('p', { className: 'dsh-memo-hint' }, message),
@@ -1167,7 +1234,9 @@ function ConfirmDialog({ message, confirmLabel, cancelLabel, busy, onCancel, onC
         React.createElement('button', {
           type: 'button', className: 'dsh-memo-btn dsh-memo-btn--danger', disabled: busy, onClick: onConfirm,
         }, confirmLabel),
-        React.createElement('button', { type: 'button', className: 'dsh-memo-btn', onClick: onCancel }, cancelLabel)),
+        React.createElement('button', {
+          ref: cancel, type: 'button', className: 'dsh-memo-btn', onClick: onCancel,
+        }, cancelLabel)),
     ))
 }
 
@@ -1335,16 +1404,35 @@ function SessionSummaryDialog({
   }
 
   useDialogEscape(onClose)
+  const dialog = React.useRef<HTMLDivElement | null>(null)
+  const titleId = React.useId()
+  const hintId = React.useId()
+  useDialogFocus(dialog)
 
   return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
     React.createElement('div', {
+      ref: dialog,
+      tabIndex: -1,
       className: 'dsh-memo-dialog dsh-memo-dialog--wide',
       role: 'dialog',
       'aria-modal': 'true',
-      'aria-label': t('sessionSummaryTitle'),
+      'aria-labelledby': titleId,
+      'aria-describedby': hintId,
     },
-      React.createElement('h3', { className: 'dsh-memo-subtitle' }, t('sessionSummaryTitle')),
-      React.createElement('p', { className: 'dsh-memo-hint' }, t('sessionSummaryHint')),
+      React.createElement('div', { className: 'dsh-memo-dialogHead' },
+        React.createElement('h3', {
+          id: titleId, className: 'dsh-memo-dialogTitle',
+        }, t('sessionSummaryTitle')),
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsh-memo-iconBtn dsh-memo-dialogClose',
+          'aria-label': t('close'),
+          title: t('close'),
+          'data-tip': t('close'),
+          disabled: submitting,
+          onClick: onClose,
+        }, React.createElement(Icon, { path: ICON.close }))),
+      React.createElement('p', { id: hintId, className: 'dsh-memo-hint' }, t('sessionSummaryHint')),
 
       status === 'loading'
         ? React.createElement('div', { className: 'dsh-memo-empty' }, t('loading'))
@@ -1426,7 +1514,7 @@ function SessionSummaryDialog({
                       }, t(sessionRangeKey(entry))))),
                     React.createElement('button', {
                       type: 'button',
-                      className: 'dsh-memo-btn',
+                      className: 'dsh-memo-btn dsh-memo-btn--quiet',
                       disabled: refreshing || submitting,
                       onClick: () => void refresh(),
                     }, refreshing ? t('sessionSummaryRefreshing') : t('sessionSummaryRefresh'))),
@@ -1435,22 +1523,22 @@ function SessionSummaryDialog({
                       `${t('sessionSummaryFiltered')}: ${filtered.length} / ${sessions.length}`),
                     React.createElement('span', null,
                       `${t('sessionSummarySelectedCount')}: ${selected.length} / ${maxSessions}`)),
-                  React.createElement('div', { className: 'dsh-memo-actions' },
+                  React.createElement('div', { className: 'dsh-memo-sessionTools' },
                     React.createElement('button', {
                       type: 'button',
-                      className: 'dsh-memo-btn',
+                      className: 'dsh-memo-btn dsh-memo-btn--quiet',
                       disabled: submitting || targetArchived || eligible.length === 0,
                       onClick: selectAll,
                     }, t('sessionSummarySelectAll')),
                     React.createElement('button', {
                       type: 'button',
-                      className: 'dsh-memo-btn',
+                      className: 'dsh-memo-btn dsh-memo-btn--quiet',
                       disabled: submitting || selected.length === 0,
                       onClick: () => setSelected([]),
                     }, t('sessionSummaryClearSelection')),
                     React.createElement('button', {
                       type: 'button',
-                      className: 'dsh-memo-btn',
+                      className: 'dsh-memo-btn dsh-memo-btn--quiet',
                       disabled: submitting || groups.length === 0,
                       onClick: toggleAllGroups,
                     }, allCollapsed ? t('sessionSummaryExpandAll') : t('sessionSummaryCollapseAll'))),
@@ -1560,20 +1648,21 @@ function SessionSummaryDialog({
               : null)
         : null,
 
-      // The footer exists in every state: a failed list load must not trap the
-      // user in a dialog whose only exit is the overlay.
-      React.createElement('div', { className: 'dsh-memo-actions' },
+      // The header close button is the single exit in every state: a failed list
+      // load must not trap the user in a dialog whose only way out is the overlay.
+      React.createElement('div', { className: 'dsh-memo-dialogFoot' },
+        status === 'ready'
+          ? React.createElement('span', { className: 'dsh-memo-footNote' },
+              `${t('sessionSummarySelectedCount')}: ${selected.length} / ${maxSessions}`)
+          : null,
         status === 'ready'
           ? React.createElement('button', {
               type: 'button',
-              className: 'dsh-memo-btn',
+              className: 'dsh-memo-btn dsh-memo-btn--primary',
               disabled: submitting || targetArchived || selected.length === 0,
               onClick: () => void submit(),
             }, submitting ? t('loading') : t('sessionSummaryStart'))
-          : null,
-        React.createElement('button', {
-          type: 'button', className: 'dsh-memo-btn', disabled: submitting, onClick: onClose,
-        }, t('close'))),
+          : null),
     ))
 }
 

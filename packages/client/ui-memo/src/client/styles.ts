@@ -629,11 +629,40 @@ export const CSS_TEXT = `
 }
 
 /* ── Session summary picker ── */
-.dsh-memo-dialog--wide { width: min(720px, 100%); }
+/*
+ * The picker is a work surface, not a message: it takes the height it is given
+ * and hands the remainder to the session list. height: 100% resolves against
+ * the overlay's padded content box, so the dialog never exceeds the viewport,
+ * and box-sizing: border-box keeps the 80vh/720px cap honest (the default
+ * content-box cap let the padded box overflow it by 35px).
+ */
+.dsh-memo-dialog--wide {
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  height: 100%;
+  max-height: min(720px, calc(100vh - 48px));
+  /* Normally the list absorbs the leftover height and nothing scrolls here;
+     on a viewport shorter than the chrome, this becomes the fallback so the
+     footer is never clipped. */
+  overflow: auto;
+}
+.dsh-memo-dialogHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dsh-memo-dialogTitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsh-memo-text-1);
+}
+.dsh-memo-dialogClose { margin-left: auto; flex: 0 0 auto; }
 .dsh-memo-sessionFacts {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px 12px;
   font-size: 12px;
   color: var(--dsh-memo-text-3);
 }
@@ -659,13 +688,15 @@ export const CSS_TEXT = `
   outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: 1px;
 }
-/* The list scrolls, not the dialog: the title, facts, and footer stay put while
-   a long archive is browsed. */
+/* The list scrolls, not the dialog, and it owns every pixel the chrome above
+   and below leaves: at 560px viewport height the old 46vh cap left one row. */
 .dsh-memo-sessionList {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 46vh;
+  flex: 1 1 0;
+  min-height: 96px;
+  max-height: none;
   overflow: auto;
   padding: 2px;
 }
@@ -680,6 +711,10 @@ export const CSS_TEXT = `
   cursor: pointer;
 }
 .dsh-memo-sessionRow:hover { background: var(--dsh-memo-hover); }
+.dsh-memo-sessionRow[data-selected] {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-interactive-bg-active, var(--dsh-memo-hover));
+}
 .dsh-memo-sessionRow[data-summarized] { opacity: 0.6; cursor: default; }
 .dsh-memo-sessionMain { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .dsh-memo-sessionTitle {
@@ -689,7 +724,7 @@ export const CSS_TEXT = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dsh-memo-sessionMeta { font-size: 11px; color: var(--dsh-memo-text-3); }
+.dsh-memo-sessionMeta { font-size: 12px; color: var(--dsh-memo-text-3); }
 .dsh-memo-sessionTag {
   padding: 1px 6px;
   border-radius: 5px;
@@ -699,7 +734,8 @@ export const CSS_TEXT = `
   white-space: nowrap;
 }
 /* The filter row: one search box, the project and time selects, and refresh.
-   It wraps rather than shrinking the search box below a usable width. */
+   The search takes its own line at narrow widths; the two selects then share a
+   line with refresh instead of each select claiming a full row. */
 .dsh-memo-sessionFilters {
   display: flex;
   flex-wrap: wrap;
@@ -707,10 +743,14 @@ export const CSS_TEXT = `
   align-items: center;
 }
 .dsh-memo-sessionSearch {
-  flex: 1 1 200px;
-  min-width: 160px;
+  flex: 1 1 220px;
+  min-width: 0;
 }
+.dsh-memo-sessionFilters .dsh-memo-btn { flex: 0 0 auto; }
 .dsh-memo-sessionSelect {
+  flex: 1 1 96px;
+  min-width: 0;
+  max-width: 220px;
   font: inherit;
   font-size: 12px;
   color: var(--dsh-memo-text-1);
@@ -718,7 +758,6 @@ export const CSS_TEXT = `
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
   padding: 4px 6px;
-  max-width: 180px;
 }
 .dsh-memo-sessionSelect:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
@@ -953,6 +992,34 @@ export const CSS_TEXT = `
 }
 .dsh-memo-btn--primary:hover:not(:disabled) {
   background: var(--dsw-alias-button-primary-hover, #43454a);
+}
+/* A secondary action on a dense surface: reads as a label, still a button. */
+.dsh-memo-btn--quiet {
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 18px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--dsh-memo-text-2);
+}
+.dsh-memo-btn--quiet:hover:not(:disabled) {
+  background: var(--dsh-memo-hover);
+  color: var(--dsh-memo-text-1);
+}
+.dsh-memo-sessionTools { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The footer holds the consequence of the selection on the left and the one
+   primary action on the right; closing lives in the dialog's header. */
+.dsh-memo-dialogFoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+.dsh-memo-footNote {
+  font-size: 12px;
+  color: var(--dsh-memo-text-2);
+  margin-right: auto;
 }
 @keyframes dsh-memo-guide-in {
   from { opacity: 0; transform: translateY(4px); }

@@ -1077,6 +1077,28 @@ describe('MemoBoard session summary', () => {
     await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
   })
 
+  it('names the dialog by its visible title and keeps focus inside until it closes', async () => {
+    await renderBoard({ archivedSessions: [{ sessionId: 's1', title: 'Fix CI' }] })
+    const opener = screen.getByRole('button', { name: zh.summarizeSessions })
+    opener.focus()
+    fireEvent.click(opener)
+    const dialog = await screen.findByRole('dialog', { name: zh.sessionSummaryTitle })
+
+    const title = within(dialog).getByRole('heading', { name: zh.sessionSummaryTitle })
+    expect(dialog.getAttribute('aria-labelledby')).toBe(title.id)
+    expect(document.activeElement).toBe(dialog)
+
+    const close = within(dialog).getByRole('button', { name: zh.close })
+    close.focus()
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(close)
+
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    expect(document.activeElement).toBe(opener)
+  })
+
   it('stops offering more sessions once the host limit is reached', async () => {
     const { dialog } = await openSessionSummary({
       archivedSessions: [
