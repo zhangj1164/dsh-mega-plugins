@@ -4,6 +4,21 @@ Notable changes to the packages published from this repository. Entries are grou
 
 Earlier releases are not backfilled here. `git log` and `npm view <package> time --json` are the record for those.
 
+## 2026-12-14
+
+### @zhangj1164/dsh-client-ui-memo 0.7.7
+
+**Fixed**
+
+- The session picker gives its height to the list again. The dialog measured `max-height: 80vh` on a content box and the list carried its own `46vh` cap, so at a 560px-tall viewport the list had 77px — one row. The dialog now takes `height: 100%` with `box-sizing: border-box` and a `min(720px, 100vh - 48px)` cap, and the list is `flex: 1 1 0`; measured 337px at 900px tall and 129px at 560px ([#246](https://github.com/zhangj1164/dsh-mega-plugins/pull/246)).
+- The session picker has a visible title, is named by it through `aria-labelledby`, and closes from a single 28px header button instead of the footer's second 关闭 ([#246](https://github.com/zhangj1164/dsh-mega-plugins/pull/246)).
+- Focus enters the dialog on open and stays there: Tab wraps at the first and last control, rows a collapsed group hides are skipped, and closing returns focus to the trigger. The new `useDialogFocus` hook covers all four dialogs, and the destructive confirmation opens on Cancel rather than the action ([#246](https://github.com/zhangj1164/dsh-mega-plugins/pull/246)).
+- At 380px the filters fit the two selects and refresh on one row (117px of chrome became 78px), the bulk actions are 28px quiet buttons, the footer states `已选 n / max` beside one primary action, row metadata is 12px, and a selected row uses `interactive-bg-active` instead of a near-invisible white-on-white fill ([#246](https://github.com/zhangj1164/dsh-mega-plugins/pull/246)).
+
+### Not released
+
+- `@zhangj1164/dsh-client-ui-memo-settings` had no commits since 0.3.2. `@zhangj1164/dsh-github-issue` and `@zhangj1164/dsh-openwiki-visualize` had none since their last publish, and `@zhangj1164/dsh-memo` / `@zhangj1164/dsh-telemetry` carry only the `@deepseek-ai/schemastery` lower bound from [#185](https://github.com/zhangj1164/dsh-mega-plugins/pull/185).
+
 ## 2026-12-06
 
 ### @zhangj1164/dsh-client-ui-memo 0.7.6
