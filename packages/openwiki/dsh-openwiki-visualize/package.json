@@ -75,7 +75,7 @@
     "@deepseek-ai/dsh-client-ui-theme": "0.3.0-rc.3",
     "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3",
     "@testing-library/react": "^16.3.2",
-    "@types/node": "^26.5.1",
+    "@types/node": "^26.6.6",
     "@types/react": "~19.3",
     "@types/react-dom": "~19.3",
     "react": "^19.3.1",
