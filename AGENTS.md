@@ -102,6 +102,19 @@ Every package under `packages/` publishes from its own `.github/workflows/publis
 - **禁止硬编码（No hardcoding）**：部署可变的值必须是校验过的 `Config` 字段，可从 `cordis.yml` 配置；协议常量、外部规范和安全不变量保持固定。禁止在代码中内联 URL、端点、阈值、提示词片段、存储路径等可变值——它们必须作为 `Config` 字段或命名常量声明，并在 `package.json` 的 `dsh.bundle` / `cordis.patch.yml` 中由部署方覆盖。`DEFAULT_*` 常量或测试钩子不算可配置性。
 - **UI 发起的敏感宿主操作没有确认点（No approval outside a turn）**：`ctx.approval.request()` 要求请求落在 open turn 内——`approval/asked` + `approval/decided` 审计对以 turn 为提交/重放边界——并且必须携带 `agent`；面板发起的 Remote 调用发生在 turn 之间，即便调用方能取得 `agent`，`request()` 仍会因没有 open turn 抛错，所以「用户点击 → 宿主执行敏感操作」拿不到人工确认。不要用自建一次性令牌或客户端对话框冒充审批：它们绕开部署已配置的 `ask`/`never` 策略，也不产生审批审计。这类能力只有两种合规形态：留在宿主内部（不注册 `@Remote`，如 `readExternalPath`），或包装成 turn 内的 tool 走 `ctx.approval`。核验与上游反馈见 [#103](https://github.com/zhangj1164/dsh-mega-plugins/issues/103)。
 
+## UI guidelines
+
+Plugin UI should read as part of the DSH Web shell rather than a separate app: follow the shell's design tokens, fill the shell's slots, and speak the shell's state language. These rules cover every browser half (`ui-memo`, `ui-memo-settings`, `openwiki-visualize`).
+
+- **用宿主设计 Token（Use host design tokens）**：颜色、边框、状态和字体只引用宿主语义变量——`--dsw-alias-*`（如 `label-primary/secondary/tertiary`、`bg-layer-1/2/3`、`border-l2`、`state-error-primary`、`interactive-bg-hover`、`button-primary-fill`、`label-primary-foreground`）与 `--dsw-specific-*`；圆角用 `--dsw-radius-*`（xs 4 / sm 8 / md 12 / lg 16 / xl 20 / panel 28）。插件 CSS 不直接写 hex/rgb 颜色，只在面板作用域声明一次的别名里允许 `var(--token, #fallback)` 回退（如 `styles.ts` 的 `--dsh-memo-*` 映射），不要在每条规则里重复三层 `var()`。引用前先确认变量在运行中宿主的样式表里存在（`design-platform.css` 定义 `--dsw-alias-*` / `--dsw-specific-*`，`base.css` 定义 `--dsw-radius-*`）：未定义的 custom property 会静默继承，仓库曾因此让整页文字塌成一种颜色（[#228](https://github.com/zhangj1164/dsh-mega-plugins/pull/228)）。宿主没有对应 token 时，先质疑这个颜色是否该由插件决定，不要写死。
+- **间距与几何（Geometry）**：常规控件高 32px、圆角 `--dsw-radius-sm`（8px）；卡片 `--dsw-radius-md`（12px）；对话框和浮层 `--dsw-radius-lg`（16px）；区块内边距取 16/24px 的倍数，控件间距用 4/8px 步进。hover/press 只改颜色或透明度，不引起布局位移。
+- **填充宿主 Slot，而不是重画整块（Fill a slot, don't redraw the pane）**：优先通过 `ctx.slots.inject(...)` 注册到宿主预留的位置（如 `conversation.chat.markdown.fence`、`sidebar.panellist`、`main`），只渲染插槽内部的内容；外层布局、滚动、排版和字体交给宿主。自绘一整个面板是视觉割裂的主要来源。
+- **克制的状态语言（Restrained state language）**：每个状态只给一个语义信号——成功用细勾加三级文字色，保持安静；运行中才用强调色和呼吸动画；失败才提亮整行并用错误红字。不要给同一个状态同时叠加描边、色带和圆点。
+- **动效按角色分层（Motion by role）**：hover/press 反馈 120–180ms；布局或引导页过渡约 760ms 且可中断；拖拽逐帧跟随指针，不做插值。
+- **加载与空状态是 UI 的一部分（Loading and empty states）**：加载中用 Skeleton 或 Spinner；空列表给 EmptyState 文案和下一步引导。这些非主路径界面往往决定专业感。
+- **独立面板用与宿主对齐的组件原语（Host-aligned primitives）**：不交付浏览器默认控件，也不为每个按钮、输入框、对话框手写一套样式；优先复用宿主组件原语，或引入继承宿主变量的轻量组件库。本仓库的样式仍以 `CSS_TEXT` 常量交付、类名带包前缀、`<style data-dsh-plugin="...">` 挂载并由 `ctx.effect` 的 disposer 移除（见 Conventions）。
+- **在运行中的 DSH Web 验证两套主题**：改完 UI 后重新构建受影响的 client bundle，在 `http://127.0.0.1:3080` 的浅色与深色主题下检查状态、空态和悬停反馈；单测通过不能证明 token 解析正确。
+
 ## Conventions
 
 - **ESM everywhere** (`"type": "module"`). Each package uses `tsdown` with `fixedExtension: false` to emit `.js`.
