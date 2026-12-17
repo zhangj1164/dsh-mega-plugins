@@ -40,16 +40,16 @@ describe('clientBundle', () => {
 
   it('stamps the package name into the client handoff and pins the artifact', () => {
     const [node, client, declarations] = clientBundle(
-      '@zhangj1164/dsh-client-ui-memo',
-      ['src/index.ts', 'src/invariant.ts'],
+      '@zhangj1164/dsh-openwiki-visualize',
+      ['src/index.ts', 'src/environment.ts'],
     )
-    expect(node?.entry).toEqual(['src/index.ts', 'src/invariant.ts'])
+    expect(node?.entry).toEqual(['src/index.ts', 'src/environment.ts'])
     expect(node?.dts).toBe(true)
     expect(node?.clean).toBe(true)
 
     const output = client?.outputOptions as Record<string, string> | undefined
     expect(output?.entryFileNames).toBe('client.js')
-    expect(output?.banner).toContain('window.__ModuleLoader__.load({ id: "@zhangj1164/dsh-client-ui-memo"')
+    expect(output?.banner).toContain('window.__ModuleLoader__.load({ id: "@zhangj1164/dsh-openwiki-visualize"')
     expect(client?.format).toEqual(['cjs'])
     // The node half already cleaned lib/, so the later writes must not clean it
     // again — a concurrent clean would delete their own output.
@@ -67,12 +67,26 @@ describe('clientBundle', () => {
     } | undefined
     expect(deps?.neverBundle('react')).toBe(true)
     expect(deps?.neverBundle('react/jsx-runtime')).toBe(true)
-    // `zod` is part of the 0.2.x shell seed table, so it stays external too.
+    // `zod` is part of the DSH 0.3 shell's static seed, so it stays external too.
     expect(deps?.neverBundle('zod')).toBe(true)
     // A workspace package with no client half is a wire layer: inlined, which is
     // what its type-only imports already reduce to.
     expect(deps?.neverBundle('@zhangj1164/dsh-memo/client')).toBe(false)
     expect(deps?.alwaysBundle('@zhangj1164/dsh-memo/client')).toBe(true)
+  })
+
+  it('keeps the immediately-loaded dynamic row subpaths external', () => {
+    const [, client] = clientBundle('@zhangj1164/dsh-client-ui-memo', ['src/index.ts'])
+    const deps = client?.deps as { neverBundle: (specifier: string) => boolean } | undefined
+    for (const word of [
+      'react-dom/client',
+      '@tanstack/react-virtual',
+      '@deepseek-ai/dsh-client-ui-slots/client',
+      '@deepseek-ai/dsh-client-ui-primitives/client',
+      '@deepseek-ai/dsh-client-ui-dockkit/client',
+    ]) {
+      expect(deps?.neverBundle(word), word).toBe(true)
+    }
   })
 })
 
@@ -81,6 +95,8 @@ describe('moduleTableWords', () => {
     const words = moduleTableWords(undefined)
     for (const word of PLATFORM_MODULES) expect(words.has(word)).toBe(true)
     expect(words.has('zod')).toBe(true)
+    expect(words.has('react-dom/client')).toBe(true)
+    expect(words.has('@deepseek-ai/dsh-client-ui-primitives/client')).toBe(true)
   })
 
   it('adds both spellings of every declared row', () => {

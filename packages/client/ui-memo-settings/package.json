@@ -2,6 +2,9 @@
   "name": "@zhangj1164/dsh-client-ui-memo-settings",
   "description": "Memo settings section for DeepSeek Harness Web: a Settings page that edits the memo plugin's AI route, archived-session summary copy, and GitHub repository through the deployment's own settings surface, with per-field reset and live application",
   "version": "0.3.2",
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
@@ -56,21 +59,21 @@
     "cordis.patch.yml"
   ],
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-client-locale": "^0.2.1-rc.2",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-client-locale": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings": "^0.2.1-rc.3",
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.3",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.5.1",
-    "@types/react": "~18.3.1",
-    "@types/react-dom": "~18.3.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "@types/react": "~19.3",
+    "@types/react-dom": "~19.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsdown": "^0.23.1",
     "typescript": "^5.9.0"
   }

@@ -35,13 +35,13 @@ function lowerDecorators() {
 
 /**
  * Build for the OpenWiki preview plugin: the host half (`lib/index.js`, the
- * Remote service), the pure environment logic (`lib/environment.js`), the
- * invariant companion, and the browser half (`lib/client.js`) the shared preset
+ * Remote service), the pure environment logic (`lib/environment.js`), and the
+ * browser half (`lib/client.js`) the shared preset
  * wraps for the shell's module loader. The decorator lowering is a node-half
  * concern, so it is supplied through the preset's `lib` override.
  */
 export default clientBundle(
   '@zhangj1164/dsh-openwiki-visualize',
-  ['src/index.ts', 'src/environment.ts', 'src/invariant.ts'],
+  ['src/index.ts', 'src/environment.ts'],
   { lib: { plugins: [lowerDecorators()] } },
 )

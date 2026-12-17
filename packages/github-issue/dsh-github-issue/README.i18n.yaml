@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/github-issue/dsh-github-issue/README.md
-README.md: bd2f7684b8bf28bbe5c97cc7039d76fa7686f1a0
-README.zh.md: 75f5da07647f01fc13e8836d95a5660f9344110b
+README.md: 99280f49ee2610680296fdd785b1bee703a595c1
+README.zh.md: 41e47bf6a509ff8819b689e86b79559ac340182d

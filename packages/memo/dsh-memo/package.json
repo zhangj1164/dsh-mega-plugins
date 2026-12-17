@@ -2,6 +2,9 @@
   "name": "@zhangj1164/dsh-memo",
   "description": "Local-only week-keyed personal memo service for DeepSeek Harness with AI analysis, report export, telemetry logging, GitHub issue generation, and archived-session summaries",
   "version": "0.7.5",
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
@@ -17,10 +20,6 @@
     ".": {
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
-    },
-    "./invariant": {
-      "types": "./lib/invariant.d.ts",
-      "default": "./lib/invariant.js"
     },
     "./types": {
       "types": "./lib/types.d.ts",
@@ -65,30 +64,28 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/cosmokit": "^1.8.6",
-    "@deepseek-ai/schemastery": "^3.18.5",
+    "@deepseek-ai/cosmokit": "^1.10.1",
+    "@deepseek-ai/schemastery": "^3.20.1",
     "@zhangj1164/dsh-client-ui-memo": "^0.7.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-invariants": "^0.2.0-rc.2",
-    "@deepseek-ai/dsh-llm": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-storage": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-storage-domain": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-storage-json": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-typert-protocol": "^0.2.1-rc.2",
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-storage": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-storage-domain": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-storage-json": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-typert-protocol": "^0.3.0-rc.3",
     "@zhangj1164/dsh-github-issue": "workspace:^",
     "@zhangj1164/dsh-telemetry": "workspace:^"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-invariants": "^0.2.0-rc.2",
-    "@deepseek-ai/dsh-llm": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-storage": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-storage-domain": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-storage-json": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-typert-protocol": "^0.2.1-rc.2",
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-storage": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-storage-json": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3",
     "@types/node": "^26.5.1",
     "@zhangj1164/dsh-github-issue": "workspace:*",
     "@zhangj1164/dsh-telemetry": "workspace:*",

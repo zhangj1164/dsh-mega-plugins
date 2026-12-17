@@ -34,7 +34,6 @@ function lowerDecorators() {
 export default defineConfig({
   entry: [
     'src/index.ts',
-    'src/invariant.ts',
     'src/types.ts',
     'src/client.ts',
     'src/spec.ts',
