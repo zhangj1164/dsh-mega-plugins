@@ -178,7 +178,7 @@ function respondWithVersions(openwikiVersion = '0.7.2'): void {
       harness.exit(index, 0)
       return
     }
-    harness.emitStdout(index, '0.2.1-rc.2\n')
+    harness.emitStdout(index, '0.3.0-rc.3\n')
     harness.exit(index, 0)
   })
 }
@@ -204,6 +204,7 @@ describe('OpenWikiVisualizeService environment', () => {
     expect(result.value.openwiki.found).toBe(true)
     expect(result.value.openwiki.version).toBe('0.7.2')
     expect(result.value.openwiki.meetsMinimum).toBe(true)
+    expect(result.value.dsh.minimumVersion).toBe('0.3.0-rc.3')
     expect(result.value.dsh.meetsMinimum).toBe(true)
     await ctx.fiber.dispose()
   })
