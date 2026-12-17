@@ -6,7 +6,7 @@ import { defineConfig } from 'tsdown'
  * `prepare` script, so it must not assume a sibling monorepo checkout.
  */
 export default defineConfig({
-  entry: ['src/index.ts', 'src/invariant.ts', 'src/types.ts', 'src/client.ts', 'src/spec.ts'],
+  entry: ['src/index.ts', 'src/types.ts', 'src/client.ts', 'src/spec.ts'],
   outDir: 'lib',
   format: ['esm'],
   platform: 'node',

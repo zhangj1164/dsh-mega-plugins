@@ -36,7 +36,7 @@ function lowerDecorators() {
 }
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/invariant.ts', 'src/types.ts', 'src/client.ts'],
+  entry: ['src/index.ts', 'src/types.ts', 'src/client.ts'],
   outDir: 'lib',
   format: ['esm'],
   platform: 'node',

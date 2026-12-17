@@ -41,14 +41,20 @@ import { dirname, join, resolve as resolvePath } from 'node:path'
 import type { UserConfig } from 'tsdown'
 
 /**
- * Module-table seed words the shell installs as platform singletons.
+ * Words the shipped DSH 0.3.0-rc.3 browser module table answers without a
+ * declaration in the importing package.
  *
- * Mirrors `PLATFORM_MODULES` in the harness source
- * (`packages/client/web/src/platform.ts`) at DSH 0.2.1-rc.2, which is the
- * release this repository's packages declare as their peer range. A shell
- * upgrade that adds or removes a seed word has to be reflected here: a word the
- * shell no longer seeds becomes an unresolvable `require`, and a shell word
- * missing from this list would be inlined into every bundle.
+ * The static seed is `@deepseek-ai/cordis`, `zod` and
+ * `@deepseek-ai/dsh-client-store`. React, React DOM, the JSX runtime and
+ * TanStack Virtual are `provides` of the immediately-loaded
+ * `@deepseek-ai/dsh-client-ui-react` row. `ui-slots`, `ui-primitives` and
+ * `ui-dockkit` are immediately-loaded client rows too, and the loader strips a
+ * trailing `/client` before resolving a module, so both their bare and subpath
+ * spellings are answerable.
+ *
+ * A shell upgrade that adds or removes one of these words has to be reflected
+ * here: a word the shell no longer answers becomes an unresolvable `require`,
+ * and a shell word missing from this list would be inlined into every bundle.
  */
 export const PLATFORM_MODULES: readonly string[] = [
   'react',
@@ -60,8 +66,11 @@ export const PLATFORM_MODULES: readonly string[] = [
   '@tanstack/react-virtual',
   '@deepseek-ai/dsh-client-store',
   '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-client-ui-slots/client',
   '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
   '@deepseek-ai/dsh-client-ui-dockkit',
+  '@deepseek-ai/dsh-client-ui-dockkit/client',
 ]
 
 /** The `dsh.client` declaration, as the preset and the gate read it. */

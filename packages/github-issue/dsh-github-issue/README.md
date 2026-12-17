@@ -177,7 +177,6 @@ Every subpath resolves to the flat `lib/*.js` layout tsdown emits.
 | `@zhangj1164/dsh-github-issue` | The `GithubIssueService` plugin and its Config. |
 | `@zhangj1164/dsh-github-issue/types` | Wire types: `GithubIssueReport`, request and result shapes. |
 | `@zhangj1164/dsh-github-issue/client` | The browser-facing type face. |
-| `@zhangj1164/dsh-github-issue/invariant` | Invariant definitions. |
 
 ## Known Limitations
 

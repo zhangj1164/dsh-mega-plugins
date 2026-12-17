@@ -12,9 +12,9 @@ interface Call {
 /**
  * A fake RPC caller that answers from a table of endpoint to business result.
  *
- * `payload` is captured so the tests can prove a Remote method's single argument
- * really travels as `{ args: { request } }`, which is the wire shape the host's
- * generated gateway expects.
+ * `payload` is captured so the tests can prove a Remote method's argument
+ * travels as `{ args: { request } }`, while a parameterless method travels as
+ * `{ args: {} }` — the wire shapes the host's generated gateway validates.
  */
 function createFakeRpc(table: Record<string, OpenWikiResult<unknown>>): {
   readonly rpc: RpcCaller
@@ -41,13 +41,20 @@ function runningStatus(port = 4321): OpenWikiServeStatus {
 
 describe('callRemote', () => {
   it('addresses the host service on the api channel with a request argument', async () => {
-    const { rpc, calls } = createFakeRpc({ [`${SERVICE_KEY}/status`]: { ok: true, value: runningStatus() } })
-    const result = await callRemote<OpenWikiServeStatus>(rpc, 'status', {})
+    const { rpc, calls } = createFakeRpc({ [`${SERVICE_KEY}/workspace`]: { ok: true, value: runningStatus() } })
+    const result = await callRemote<OpenWikiServeStatus>(rpc, 'workspace', { path: '/repo' })
     expect(result.ok).toBe(true)
     expect(calls).toHaveLength(1)
     expect(calls[0]?.channel).toBe('/api')
-    expect(calls[0]?.endpoint).toBe(`${SERVICE_KEY}/status`)
-    expect(calls[0]?.payload).toEqual({ args: { request: {} } })
+    expect(calls[0]?.endpoint).toBe(`${SERVICE_KEY}/workspace`)
+    expect(calls[0]?.payload).toEqual({ args: { request: { path: '/repo' } } })
+  })
+
+  it('omits the request field for a parameterless Remote method', async () => {
+    const { rpc, calls } = createFakeRpc({ [`${SERVICE_KEY}/status`]: { ok: true, value: { running: false } } })
+    const result = await callRemote<OpenWikiServeStatus>(rpc, 'status')
+    expect(result.ok).toBe(true)
+    expect(calls[0]?.payload).toEqual({ args: {} })
   })
 
   it('reports a transport failure as an unsuccessful result rather than throwing', async () => {
@@ -219,5 +226,32 @@ describe('OpenWikiClient ensureLoaded', () => {
     await client.ensureLoaded()
     await client.ensureLoaded()
     expect(calls).toHaveLength(3)
+  })
+})
+
+describe('OpenWikiClient wire shapes', () => {
+  it('sends args.request only to methods that declare a request', async () => {
+    const { rpc, calls } = createFakeRpc({
+      [`${SERVICE_KEY}/environment`]: { ok: true, value: { ok: true, node: 'v24', platform: 'win32' } },
+      [`${SERVICE_KEY}/workspace`]: { ok: true, value: { hasWiki: true, wikiPath: '/w/openwiki', workspacePath: '/w', pageCount: 1 } },
+      [`${SERVICE_KEY}/status`]: { ok: true, value: { running: false } },
+      [`${SERVICE_KEY}/start`]: { ok: true, value: runningStatus() },
+      [`${SERVICE_KEY}/stop`]: { ok: true, value: { running: false } },
+      [`${SERVICE_KEY}/checkUpdate`]: { ok: true, value: { current: '0.2.1', updateAvailable: false, registryUrl: 'https://r', packageName: 'p' } },
+      [`${SERVICE_KEY}/update`]: { ok: true, value: { updated: false, command: 'p', output: '', reloadRequired: false } },
+    })
+    const client = new OpenWikiClient(rpc)
+    await client.refresh()
+    await client.start()
+    await client.stop()
+    await client.checkUpdate()
+    await client.update()
+
+    const requestMethods = new Set(['workspace', 'start'])
+    for (const call of calls) {
+      const method = call.endpoint.slice(`${SERVICE_KEY}/`.length)
+      expect(call.payload).toEqual(requestMethods.has(method) ? { args: { request: {} } } : { args: {} })
+    }
+    expect(calls).toHaveLength(7)
   })
 })

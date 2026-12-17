@@ -43,17 +43,20 @@ const API_CHANNEL = '/api'
  * Call one Remote method on the preview host service.
  * @param rpc - the RPC caller from the connection service.
  * @param method - the Remote method name.
- * @param request - the request payload; every method takes one.
+ * @param request - the request payload for methods that declare one. Leave it
+ * out for a parameterless method: the generated gateway validates `args`
+ * against the descriptor and rejects an unexpected `request` field.
  * @returns the business result, never throwing — a transport failure becomes an
  * unsuccessful result so callers have one shape to branch on.
  */
 export async function callRemote<T>(
   rpc: RpcCaller,
   method: string,
-  request: Record<string, unknown>,
+  request?: Record<string, unknown>,
 ): Promise<OpenWikiResult<T>> {
   try {
-    const envelope = await rpc.call(API_CHANNEL, `${SERVICE_KEY}/${method}`, { args: { request } }) as TransportEnvelope<OpenWikiResult<T>>
+    const args = request === undefined ? {} : { request }
+    const envelope = await rpc.call(API_CHANNEL, `${SERVICE_KEY}/${method}`, { args }) as TransportEnvelope<OpenWikiResult<T>>
     if (envelope.ok && envelope.value !== undefined) return envelope.value
     return {
       ok: false,
@@ -157,9 +160,9 @@ export class OpenWikiClient {
   async refresh(): Promise<void> {
     this.publish({ status: 'loading' })
 
-    const environment = await callRemote<OpenWikiEnvironmentReport>(this.rpc, 'environment', {})
+    const environment = await callRemote<OpenWikiEnvironmentReport>(this.rpc, 'environment')
     const workspace = await callRemote<OpenWikiWorkspaceReport>(this.rpc, 'workspace', {})
-    const serve = await callRemote<OpenWikiServeStatus>(this.rpc, 'status', {})
+    const serve = await callRemote<OpenWikiServeStatus>(this.rpc, 'status')
 
     const patch: Partial<OpenWikiViewState> = {
       status: environment.ok && workspace.ok && serve.ok ? 'ready' : 'error',
@@ -201,7 +204,7 @@ export class OpenWikiClient {
 
   /** Stop the visualizer without leaving the pane. */
   async stop(): Promise<void> {
-    const result = await callRemote<OpenWikiServeStatus>(this.rpc, 'stop', {})
+    const result = await callRemote<OpenWikiServeStatus>(this.rpc, 'stop')
     if (result.ok) this.publish({ serve: result.value })
   }
 
@@ -213,7 +216,7 @@ export class OpenWikiClient {
   /** Ask the registry whether a newer version of this plugin exists. */
   async checkUpdate(): Promise<void> {
     this.publish({ checking: true })
-    const result = await callRemote<OpenWikiVersionReport>(this.rpc, 'checkUpdate', {})
+    const result = await callRemote<OpenWikiVersionReport>(this.rpc, 'checkUpdate')
     if (result.ok) this.publish({ checking: false, version: result.value })
     else this.publish({ checking: false, failure: result.error })
   }
@@ -221,7 +224,7 @@ export class OpenWikiClient {
   /** Install the latest published version into this profile. */
   async update(): Promise<void> {
     this.publish({ updating: true })
-    const result = await callRemote<OpenWikiUpdateReport>(this.rpc, 'update', {})
+    const result = await callRemote<OpenWikiUpdateReport>(this.rpc, 'update')
     if (result.ok) this.publish({ updating: false, update: result.value })
     else this.publish({ updating: false, failure: result.error })
   }

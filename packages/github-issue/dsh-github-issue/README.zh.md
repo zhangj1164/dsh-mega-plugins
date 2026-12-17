@@ -177,7 +177,6 @@ dsh plugin --profile web add @zhangj1164/dsh-telemetry @zhangj1164/dsh-github-is
 | `@zhangj1164/dsh-github-issue` | `GithubIssueService` 插件及其 Config。 |
 | `@zhangj1164/dsh-github-issue/types` | 线上类型：`GithubIssueReport`、请求与结果结构。 |
 | `@zhangj1164/dsh-github-issue/client` | 面向浏览器端的类型面。 |
-| `@zhangj1164/dsh-github-issue/invariant` | 不变量定义。 |
 
 ## 已知限制
 
