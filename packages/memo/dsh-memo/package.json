@@ -1,7 +1,7 @@
 {
   "name": "@zhangj1164/dsh-memo",
   "description": "Local-only week-keyed personal memo service for DeepSeek Harness with AI analysis, report export, telemetry logging, GitHub issue generation, and archived-session summaries",
-  "version": "0.7.5",
+  "version": "0.8.0",
   "engines": {
     "dsh": "^0.3.0-rc.3"
   },
@@ -66,7 +66,7 @@
   "dependencies": {
     "@deepseek-ai/cosmokit": "^1.10.1",
     "@deepseek-ai/schemastery": "^3.20.1",
-    "@zhangj1164/dsh-client-ui-memo": "^0.7.0",
+    "@zhangj1164/dsh-client-ui-memo": "^0.8.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
