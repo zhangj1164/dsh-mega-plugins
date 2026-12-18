@@ -1,7 +1,7 @@
 {
   "name": "@zhangj1164/dsh-telemetry",
   "description": "Local-only in-process telemetry tracker for DeepSeek Harness: records operation trails and error logs over the storage-domain KV backend with feature-code-anchored failure grouping",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "engines": {
     "dsh": "^0.3.0-rc.3"
   },

@@ -4,6 +4,48 @@ Notable changes to the packages published from this repository. Entries are grou
 
 Earlier releases are not backfilled here. `git log` and `npm view <package> time --json` are the record for those.
 
+## 2026-12-18
+
+### @zhangj1164/dsh-telemetry 0.5.0
+
+**Changed**
+
+- Requires DSH 0.3.0-rc.3: `engines.dsh` is `^0.3.0-rc.3` and the DSH peer and dev dependencies move to 0.3.0-rc.3, with cordis `^4.2.1`, schemastery `^3.20.1` and cosmokit `^1.10.1`. The obsolete `./invariant` companion export and its `@deepseek-ai/dsh-invariants` dependency are removed because DSH 0.3 no longer has a runtime invariant registry ([#252](https://github.com/zhangj1164/dsh-mega-plugins/pull/252)).
+
+### @zhangj1164/dsh-github-issue 0.6.0
+
+**Changed**
+
+- Requires DSH 0.3.0-rc.3: `engines.dsh` is `^0.3.0-rc.3` and the DSH peer and dev dependencies move to 0.3.0-rc.3, with cordis `^4.2.1`, schemastery `^3.20.1` and cosmokit `^1.10.1`. The obsolete `./invariant` companion export and its `@deepseek-ai/dsh-invariants` dependency are removed because DSH 0.3 no longer has a runtime invariant registry ([#252](https://github.com/zhangj1164/dsh-mega-plugins/pull/252)).
+
+### @zhangj1164/dsh-memo 0.8.0
+
+**Changed**
+
+- Requires DSH 0.3.0-rc.3: `engines.dsh` is `^0.3.0-rc.3` and the DSH peer and dev dependencies move to 0.3.0-rc.3, with cordis `^4.2.1`, schemastery `^3.20.1` and cosmokit `^1.10.1`. The obsolete `./invariant` companion export and its `@deepseek-ai/dsh-invariants` dependency are removed because DSH 0.3 no longer has a runtime invariant registry. The bundle's `@zhangj1164/dsh-client-ui-memo` dependency is raised to `^0.8.0` so it installs the panel released alongside this host ([#252](https://github.com/zhangj1164/dsh-mega-plugins/pull/252)).
+
+### @zhangj1164/dsh-client-ui-memo 0.8.0
+
+**Changed**
+
+- Requires DSH 0.3.0-rc.3: the client peers move to the 0.3.0-rc.3 client packages and cordis `^4.2.1`, React and React DOM peers move to `^19.3.1`, and the browser bundle is rebuilt with the updated platform module table. The obsolete `./invariant` companion export and its `@deepseek-ai/dsh-invariants` dependency are removed because DSH 0.3 no longer has a runtime invariant registry ([#252](https://github.com/zhangj1164/dsh-mega-plugins/pull/252)).
+
+### @zhangj1164/dsh-client-ui-memo-settings 0.4.0
+
+**Changed**
+
+- Requires DSH 0.3.0-rc.3: `engines.dsh` is `^0.3.0-rc.3` and the DSH client-locale, client-ui-settings and dev dependencies move to 0.3.0-rc.3, with cordis `^4.2.1` ([#252](https://github.com/zhangj1164/dsh-mega-plugins/pull/252)).
+
+### @zhangj1164/dsh-openwiki-visualize 0.3.0
+
+**Changed**
+
+- Requires DSH 0.3.0-rc.3: `engines.dsh`, the client peers and the DSH dev dependencies move to 0.3.0-rc.3, with cordis `^4.2.1`, schemastery `^3.20.1` and cosmokit `^1.10.1`; the default and configured `minDshVersion` floor is now 0.3.0-rc.3. The client sends `args: {}` without a `request` field to parameterless Remote methods so DSH 0.3's strict typert gateway accepts environment, status, stop, checkUpdate and update calls, while methods that declare a request keep `args.request` ([#252](https://github.com/zhangj1164/dsh-mega-plugins/pull/252)).
+
+**Removed**
+
+- The obsolete `./invariant` companion export and its `@deepseek-ai/dsh-invariants` dependency are removed because DSH 0.3 no longer has a runtime invariant registry ([#252](https://github.com/zhangj1164/dsh-mega-plugins/pull/252)).
+
 ## 2026-12-14
 
 ### @zhangj1164/dsh-client-ui-memo 0.7.7

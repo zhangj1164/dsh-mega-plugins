@@ -176,7 +176,7 @@ importers:
         specifier: ^3.20.1
         version: 3.20.1
       '@zhangj1164/dsh-client-ui-memo':
-        specifier: ^0.7.0
+        specifier: ^0.8.0
         version: link:../../client/ui-memo
       zod:
         specifier: ^4.6.7
