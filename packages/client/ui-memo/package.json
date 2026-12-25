@@ -88,7 +88,7 @@
     "@deepseek-ai/dsh-client-ui-theme": "0.3.0-rc.3",
     "@deepseek-ai/dsh-client-ui-workspace": "0.3.0-rc.3",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^26.5.1",
+    "@types/node": "^26.6.10",
     "@types/react": "~19.3",
     "@types/react-dom": "~19.3",
     "@zhangj1164/dsh-github-issue": "workspace:*",
