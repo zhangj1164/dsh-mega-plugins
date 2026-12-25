@@ -12,6 +12,11 @@ export type MemoKey =
   // Cards
   | 'addPlaceholder' | 'addEntry' | 'noEntries' | 'noCardsInPeriod' | 'loading'
   | 'viewCard' | 'editEntry' | 'duplicateEntry' | 'deleteEntry' | 'copied' | 'copySuffix'
+  // New session from a card
+  | 'newSession' | 'newSessionHint' | 'newSessionPickHint' | 'newSessionSearch' | 'newSessionNoMatch'
+  | 'newSessionCreate' | 'newSessionCreating' | 'newSessionNoWorkspace' | 'newSessionPending'
+  | 'newSessionEmptyContent' | 'newSessionFailed' | 'newSessionBlocked' | 'newSessionRetry'
+  | 'newSessionWorkspaces'
   // Archive
   | 'archiveQuarter' | 'unarchiveQuarter' | 'archivedTag' | 'archivedComposerHint'
   // Confirmation / errors
@@ -79,6 +84,20 @@ export const zh: Record<MemoKey, string> = {
   deleteEntry: '删除',
   copied: '已复制',
   copySuffix: '（副本）',
+  newSession: '新建会话',
+  newSessionHint: '卡片内容会填入新会话的输入框，不会自动发送。',
+  newSessionPickHint: '选择要在其中新建会话的工作区。卡片内容会填入新会话的输入框，不会自动发送。',
+  newSessionSearch: '搜索工作区名称或路径',
+  newSessionNoMatch: '没有匹配的工作区',
+  newSessionCreate: '创建会话',
+  newSessionCreating: '正在创建会话…',
+  newSessionNoWorkspace: '还没有工作区，请先创建或添加一个工作区',
+  newSessionPending: '正在载入工作区…',
+  newSessionEmptyContent: '卡片内容为空，无法新建会话',
+  newSessionFailed: '新建会话失败',
+  newSessionBlocked: '新会话暂时无法接收卡片内容，请重试',
+  newSessionRetry: '重试',
+  newSessionWorkspaces: '工作区',
   forceConfirmText: '该卡片属于历史周期，保存后 AI 分析结果可能变化。',
   confirm: '确认',
   cancel: '取消',
@@ -193,6 +212,20 @@ export const en: Record<MemoKey, string> = {
   deleteEntry: 'Delete',
   copied: 'Copied',
   copySuffix: '(copy)',
+  newSession: 'New session',
+  newSessionHint: "The card fills the new session's composer; nothing is sent automatically.",
+  newSessionPickHint: 'Choose the workspace for the new session. The card fills its composer; nothing is sent automatically.',
+  newSessionSearch: 'Search workspace name or path',
+  newSessionNoMatch: 'No workspaces match this search',
+  newSessionCreate: 'Create session',
+  newSessionCreating: 'Creating session…',
+  newSessionNoWorkspace: 'No workspace yet — create or add a workspace first',
+  newSessionPending: 'Loading workspaces…',
+  newSessionEmptyContent: 'This card is empty, so no session can be created',
+  newSessionFailed: 'Could not create the session',
+  newSessionBlocked: 'The new session is not ready to accept the card; try again',
+  newSessionRetry: 'Retry',
+  newSessionWorkspaces: 'Workspaces',
   forceConfirmText: 'This card belongs to a past period, so saving it may change AI analysis results.',
   confirm: 'Confirm',
   cancel: 'Cancel',

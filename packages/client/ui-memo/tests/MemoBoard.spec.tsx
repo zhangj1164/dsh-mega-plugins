@@ -7,6 +7,12 @@ import { MemoController } from '../src/client/controller.ts'
 import { zh, type MemoKey } from '../src/client/locales.ts'
 import { createFakeRpc, isoWeekId, issueReport, type FakeRpcOptions } from './fake-rpc.ts'
 import { GUIDE_STEPS, GUIDE_VERSION, GUIDE_STORAGE_KEY, type StorageLike } from '../src/client/logic.ts'
+import type {
+  NewSessionBridge,
+  NewSessionWorkspace,
+  NewSessionWorkspaceSnapshot,
+} from '../src/client/new-session.ts'
+import { NewSessionDraftBlockedError } from '../src/client/new-session.ts'
 
 afterEach(cleanup)
 
@@ -18,14 +24,48 @@ function fakeStorage(): StorageLike {
   return { getItem: key => data[key] ?? null, setItem: (key, value) => { data[key] = value } }
 }
 
+/** Workspaces the fake shell offers to the new-session picker. */
+const WORKSPACES: readonly NewSessionWorkspace[] = [
+  { workspaceId: 'ws-alpha', title: 'Alpha', path: 'C:\\work\\alpha' },
+  { workspaceId: 'ws-beta', title: 'Beta', path: 'C:\\work\\beta' },
+]
+
+/** A fake new-session bridge whose workspace list and create result a test drives. */
+function fakeNewSession(options: {
+  phase?: 'pending' | 'ready'
+  workspaces?: readonly NewSessionWorkspace[]
+  lastWorkspaceId?: string
+  create?: NewSessionBridge['create']
+} = {}) {
+  let snapshot: NewSessionWorkspaceSnapshot = {
+    phase: options.phase ?? 'ready',
+    items: options.workspaces ?? [],
+  }
+  let last = options.lastWorkspaceId
+  const listeners = new Set<() => void>()
+  const create = options.create ?? vi.fn(async () => undefined)
+  const rememberWorkspace = vi.fn((workspaceId: string) => { last = workspaceId })
+  const bridge: NewSessionBridge = {
+    workspaces: {
+      getSnapshot: () => snapshot,
+      subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    },
+    create,
+    lastWorkspaceId: () => last,
+    rememberWorkspace,
+  }
+  return { bridge, create, rememberWorkspace, listeners }
+}
+
 /** Build the board props for one render. */
-function boardProps(controller: MemoController) {
+function boardProps(controller: MemoController, newSession: NewSessionBridge = fakeNewSession().bridge) {
   return {
     controller,
     t: (key: MemoKey): string => zh[key],
     close: vi.fn(),
     openUrl: vi.fn(),
     copyText: vi.fn(async () => undefined),
+    newSession,
   }
 }
 
@@ -46,15 +86,20 @@ function seenGuideStorage(): StorageLike {
  * overlay does not cover the surface a test is about; a guide test passes its
  * own empty storage instead.
  */
-async function renderBoard(options: FakeRpcOptions = {}, storage: StorageLike = seenGuideStorage()) {
+async function renderBoard(
+  options: FakeRpcOptions = {},
+  storage: StorageLike = seenGuideStorage(),
+  newSessionOptions: Parameters<typeof fakeNewSession>[0] = {},
+) {
   const rpc = createFakeRpc(options)
   // The board sends issues to the repository the controller is configured with,
   // and the controller hands it to the github-issue service.
   const controller = new MemoController({ rpc: { call: rpc.call }, repoUrl: REPO_URL, storage })
-  const props = boardProps(controller)
+  const newSession = fakeNewSession(newSessionOptions)
+  const props = boardProps(controller, newSession.bridge)
   render(React.createElement(MemoBoard, props))
   await waitFor(() => { expect(controller.getSnapshot().status).toBe('ready') })
-  return { rpc, controller, storage, openUrl: props.openUrl, close: props.close, copyText: props.copyText }
+  return { rpc, controller, storage, openUrl: props.openUrl, close: props.close, copyText: props.copyText, newSession }
 }
 
 /** The rendered memo cards. Result panels are sections, so they cannot leak in. */
@@ -508,10 +553,12 @@ describe('MemoBoard quarter archive', () => {
     expect(within(card).queryByRole('button', { name: zh.deleteEntry })).toBeNull()
     // The edit slot became the way out of the archive; reading still works.
     const foot = card.querySelector('.dsh-memo-cardFoot') as HTMLElement
-    // Exactly the two that cannot change the quarter: read it, or reopen it.
-    expect(foot.querySelectorAll('button')).toHaveLength(2)
+    // Only what cannot change the quarter: read it, create a Session from it,
+    // or reopen it. Creating a Session never writes to the card.
+    expect(foot.querySelectorAll('button')).toHaveLength(3)
     expect(within(foot).getByRole('button', { name: zh.unarchiveQuarter })).toBeTruthy()
     expect(within(foot).getByRole('button', { name: zh.viewCard })).toBeTruthy()
+    expect(within(foot).getByRole('button', { name: zh.newSession })).toBeTruthy()
   })
 
   it('keeps the same cards read-only in every other dimension', async () => {
@@ -1375,5 +1422,270 @@ describe('first-use guide', () => {
 
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(primary)
+  })
+})
+
+describe('MemoBoard new session from a card', () => {
+  const CONTENT = '把这段带到新会话\n第二行'
+
+  function newSessionButton(scope: HTMLElement): HTMLElement {
+    return within(scope).getByRole('button', { name: zh.newSession })
+  }
+
+  it('opens a single-select workspace picker when there are several workspaces', async () => {
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES })
+    fireEvent.click(newSessionButton(cards()[0]!))
+
+    const dialog = screen.getByRole('dialog', { name: zh.newSession })
+    expect(within(dialog).getByText(zh.newSessionPickHint)).toBeTruthy()
+    const options = within(dialog).getAllByRole('option')
+    expect(options).toHaveLength(2)
+    expect(options[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(options[1]?.getAttribute('aria-selected')).toBe('false')
+    expect(options[0]?.textContent).toContain(WORKSPACES[0]!.path)
+
+    fireEvent.click(within(dialog).getByRole('option', { name: /Beta/ }))
+    expect(within(dialog).getByRole('option', { name: /Beta/ }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.newSessionCreate }))
+
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledWith('ws-beta', CONTENT) })
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    expect(rendered.newSession.rememberWorkspace).toHaveBeenCalledWith('ws-beta')
+  })
+
+  it('creates directly when there is exactly one workspace', async () => {
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: [WORKSPACES[0]!] })
+    fireEvent.click(newSessionButton(cards()[0]!))
+
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledWith('ws-alpha', CONTENT) })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(rendered.newSession.rememberWorkspace).toHaveBeenCalledWith('ws-alpha')
+  })
+
+  it('disables the card action and explains when there is no workspace', async () => {
+    await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: [] })
+    const button = newSessionButton(cards()[0]!)
+    expect(isDisabled(button)).toBe(true)
+    expect(button.getAttribute('data-tip')).toBe(zh.newSessionNoWorkspace)
+  })
+
+  it('disables the card action while the workspace list is pending', async () => {
+    await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { phase: 'pending', workspaces: WORKSPACES })
+    const button = newSessionButton(cards()[0]!)
+    expect(isDisabled(button)).toBe(true)
+    expect(button.getAttribute('data-tip')).toBe(zh.newSessionPending)
+  })
+
+  it('disables the card action for a card whose text is blank', async () => {
+    await renderBoard(seedWeek(['   ']), seenGuideStorage(), { workspaces: WORKSPACES })
+    const button = newSessionButton(cards()[0]!)
+    expect(isDisabled(button)).toBe(true)
+    expect(button.getAttribute('data-tip')).toBe(zh.newSessionEmptyContent)
+  })
+
+  it('highlights the remembered workspace but still waits for confirmation', async () => {
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), {
+      workspaces: WORKSPACES,
+      lastWorkspaceId: 'ws-beta',
+    })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    const dialog = screen.getByRole('dialog', { name: zh.newSession })
+    expect(within(dialog).getByRole('option', { name: /Beta/ }).getAttribute('aria-selected')).toBe('true')
+    expect(rendered.newSession.create).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.newSessionCreate }))
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledWith('ws-beta', CONTENT) })
+  })
+
+  it('filters workspaces by title or path and says when nothing matches', async () => {
+    await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    const dialog = screen.getByRole('dialog', { name: zh.newSession })
+    const search = within(dialog).getByRole('searchbox', { name: zh.newSessionSearch })
+
+    fireEvent.change(search, { target: { value: 'BETA' } })
+    expect(within(dialog).getAllByRole('option')).toHaveLength(1)
+    expect(within(dialog).getByRole('option', { name: /Beta/ })).toBeTruthy()
+
+    fireEvent.change(search, { target: { value: 'work\\alpha' } })
+    expect(within(dialog).getAllByRole('option')).toHaveLength(1)
+    expect(within(dialog).getByRole('option', { name: /Alpha/ })).toBeTruthy()
+
+    fireEvent.change(search, { target: { value: 'gamma' } })
+    expect(within(dialog).queryAllByRole('option')).toHaveLength(0)
+    expect(within(dialog).getByText(zh.newSessionNoMatch)).toBeTruthy()
+    expect(isDisabled(within(dialog).getByRole('button', { name: zh.newSessionCreate }))).toBe(true)
+  })
+
+  it('lets the keyboard move the highlight and confirm', async () => {
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    const dialog = screen.getByRole('dialog', { name: zh.newSession })
+    const search = within(dialog).getByRole('searchbox', { name: zh.newSessionSearch })
+    expect(document.activeElement).toBe(search)
+
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    expect(within(dialog).getByRole('option', { name: /Beta/ }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.keyDown(search, { key: 'Enter' })
+
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledWith('ws-beta', CONTENT) })
+  })
+
+  it('cancels the picker without creating a session', async () => {
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    expect(screen.getByRole('dialog', { name: zh.newSession })).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(rendered.newSession.create).not.toHaveBeenCalled()
+  })
+
+  it('keeps the picker open with the reason when creation fails, and retries', async () => {
+    const create = vi.fn()
+      .mockRejectedValueOnce(new Error('disk full'))
+      .mockResolvedValueOnce(undefined)
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES, create })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    const dialog = screen.getByRole('dialog', { name: zh.newSession })
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.newSessionCreate }))
+
+    await waitFor(() => { expect(within(dialog).getByRole('alert').textContent).toBe('disk full') })
+    expect(screen.getByRole('dialog', { name: zh.newSession })).toBeTruthy()
+    expect(rendered.newSession.rememberWorkspace).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.newSessionCreate }))
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(rendered.newSession.rememberWorkspace).toHaveBeenCalledWith('ws-alpha')
+  })
+
+  it('explains a refused draft inside the picker', async () => {
+    const create = vi.fn(async () => { throw new NewSessionDraftBlockedError() })
+    await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES, create })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    const dialog = screen.getByRole('dialog', { name: zh.newSession })
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.newSessionCreate }))
+
+    await waitFor(() => { expect(within(dialog).getByText(zh.newSessionBlocked)).toBeTruthy() })
+    expect(screen.getByRole('dialog', { name: zh.newSession })).toBeTruthy()
+  })
+
+  it('shows a retryable error surface when the direct single-workspace creation fails', async () => {
+    const create = vi.fn()
+      .mockRejectedValueOnce(new Error('host down'))
+      .mockResolvedValueOnce(undefined)
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), {
+      workspaces: [WORKSPACES[0]!],
+      create,
+    })
+    fireEvent.click(newSessionButton(cards()[0]!))
+
+    const alert = await screen.findByRole('alertdialog', { name: zh.newSessionFailed })
+    expect(within(alert).getByText('host down')).toBeTruthy()
+    expect(rendered.newSession.rememberWorkspace).not.toHaveBeenCalled()
+
+    fireEvent.click(within(alert).getByRole('button', { name: zh.newSessionRetry }))
+    await waitFor(() => { expect(screen.queryByRole('alertdialog')).toBeNull() })
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(create).toHaveBeenLastCalledWith('ws-alpha', CONTENT)
+    expect(rendered.newSession.rememberWorkspace).toHaveBeenCalledWith('ws-alpha')
+  })
+
+  it('closes a failed direct creation without retrying', async () => {
+    const create = vi.fn(async () => { throw new Error('host down') })
+    await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: [WORKSPACES[0]!], create })
+    fireEvent.click(newSessionButton(cards()[0]!))
+
+    const alert = await screen.findByRole('alertdialog', { name: zh.newSessionFailed })
+    fireEvent.click(within(alert).getByRole('button', { name: zh.close }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the labelled action in the detail dialog and opens the picker from it', async () => {
+    await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES })
+    fireEvent.click(within(cards()[0]!).getAllByRole('button', { name: zh.viewCard })[0]!)
+    const detail = screen.getByRole('dialog', { name: zh.viewCard })
+    expect(within(detail).getByText(zh.newSessionHint)).toBeTruthy()
+
+    fireEvent.click(within(detail).getByRole('button', { name: zh.newSession }))
+    expect(screen.queryByRole('dialog', { name: zh.viewCard })).toBeNull()
+    expect(screen.getByRole('dialog', { name: zh.newSession })).toBeTruthy()
+  })
+
+  it('disables the detail action and names the reason when no workspace exists', async () => {
+    await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: [] })
+    fireEvent.click(within(cards()[0]!).getAllByRole('button', { name: zh.viewCard })[0]!)
+    const detail = screen.getByRole('dialog', { name: zh.viewCard })
+    expect(isDisabled(within(detail).getByRole('button', { name: zh.newSession }))).toBe(true)
+    expect(within(detail).getByText(zh.newSessionNoWorkspace)).toBeTruthy()
+  })
+
+  it('saves unsaved editor text first and fills the session with that live text', async () => {
+    const rendered = await renderBoard(seedWeek(['before']), seenGuideStorage(), { workspaces: [WORKSPACES[0]!] })
+    fireEvent.click(within(cards()[0]!).getByRole('button', { name: zh.editEntry }))
+    const editor = screen.getByRole('dialog', { name: zh.editEntry })
+    fireEvent.change(within(editor).getByRole('textbox', { name: zh.editEntry }), { target: { value: 'live text' } })
+    fireEvent.click(within(editor).getByRole('button', { name: zh.newSession }))
+
+    await waitFor(() => { expect(rendered.controller.getSnapshot().cards[0]?.content).toBe('live text') })
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledWith('ws-alpha', 'live text') })
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+  })
+
+  it('stays in the editor and creates nothing when saving the live text fails', async () => {
+    const rendered = await renderBoard(
+      { ...seedWeek(['before']), failOn: { updateEntry: { code: 'boom', message: 'save failed' } } },
+      seenGuideStorage(),
+      { workspaces: [WORKSPACES[0]!] },
+    )
+    fireEvent.click(within(cards()[0]!).getByRole('button', { name: zh.editEntry }))
+    const editor = screen.getByRole('dialog', { name: zh.editEntry })
+    fireEvent.change(within(editor).getByRole('textbox', { name: zh.editEntry }), { target: { value: 'live text' } })
+    fireEvent.click(within(editor).getByRole('button', { name: zh.newSession }))
+
+    await waitFor(() => { expect(rendered.controller.getSnapshot().error).toBe('save failed') })
+    expect(screen.getByRole('dialog', { name: zh.editEntry })).toBeTruthy()
+    expect(rendered.newSession.create).not.toHaveBeenCalled()
+    expect(rendered.controller.getSnapshot().cards[0]?.content).toBe('before')
+  })
+
+  it('creates from an archived card without touching the archive', async () => {
+    const rendered = await renderBoard(seedWeek(['archived memo']), seenGuideStorage(), { workspaces: [WORKSPACES[0]!] })
+    fireEvent.click(screen.getByRole('tab', { name: '季度' }))
+    await waitFor(() => { expect(rendered.controller.getSnapshot().selection.period).toBe('quarter') })
+    fireEvent.click(screen.getByRole('button', { name: zh.archiveQuarter }))
+    await waitFor(() => { expect(rendered.controller.getSnapshot().archivedQuarters).toHaveLength(1) })
+
+    fireEvent.click(newSessionButton(cards()[0]!))
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledWith('ws-alpha', 'archived memo') })
+    expect(rendered.controller.getSnapshot().archivedQuarters).toHaveLength(1)
+    expect(rendered.controller.getSnapshot().cards).toHaveLength(1)
+  })
+
+  it('ignores repeated confirmations while a creation is in flight', async () => {
+    let finish: (() => void) | undefined
+    const create = vi.fn(() => new Promise<void>(resolve => { finish = resolve }))
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: WORKSPACES, create })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    const dialog = screen.getByRole('dialog', { name: zh.newSession })
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.newSessionCreate }))
+
+    await waitFor(() => { expect(create).toHaveBeenCalledTimes(1) })
+    expect(isDisabled(within(dialog).getByRole('button', { name: zh.newSessionCreating }))).toBe(true)
+    fireEvent.click(within(dialog).getByRole('button', { name: zh.newSessionCreating }))
+    expect(create).toHaveBeenCalledTimes(1)
+
+    finish?.()
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    expect(rendered.newSession.rememberWorkspace).toHaveBeenCalledWith('ws-alpha')
+  })
+
+  it('creates another new session on every click', async () => {
+    const rendered = await renderBoard(seedWeek([CONTENT]), seenGuideStorage(), { workspaces: [WORKSPACES[0]!] })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledTimes(1) })
+    fireEvent.click(newSessionButton(cards()[0]!))
+    await waitFor(() => { expect(rendered.newSession.create).toHaveBeenCalledTimes(2) })
   })
 })

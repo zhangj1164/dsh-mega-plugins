@@ -16,10 +16,15 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 import type {} from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { MemoController, type RpcCaller } from './controller.ts'
 import { MemoBoard } from './MemoBoard.tsx'
 import { zh, en, type MemoKey } from './locales.ts'
 import { CSS_TEXT } from './styles.ts'
+import { createNewSessionBridge } from './new-session.ts'
 
 /** Dictionary namespace owned by this plugin. */
 const NS = 'memo'
@@ -62,9 +67,14 @@ export const DEFAULT_REPO_URL = 'https://github.com/zhangj1164/dsh-mega-plugins'
 
 /**
  * Required services: slots for the two registrations, layout for panel
- * navigation, locale for i18n, theme for tokens, connection for RPC.
+ * navigation, locale for i18n, theme for tokens, connection for RPC, and the
+ * shell's Session / Workspace / conversation-input services behind the
+ * card → new-session action.
  */
-export const inject = ['slots', 'layout', 'locale', 'theme', 'connection']
+export const inject = [
+  'slots', 'layout', 'locale', 'theme', 'connection',
+  'sessions', 'workspaces', 'conversation', 'uiWorkspace',
+]
 
 /**
  * The sidebar glyph.
@@ -129,6 +139,9 @@ export function apply(ctx: ClientContext, config: Config = { repoUrl: DEFAULT_RE
 
   ctx.on('connection/reset', () => { void controller.refresh() })
 
+  /** Card → new workspace Session, over the shell's own services. */
+  const newSession = createNewSessionBridge(ctx)
+
   /**
    * The label is a thunk, so the sidebar button follows the active locale
    * without the shell having to subscribe to locale state.
@@ -153,6 +166,7 @@ export function apply(ctx: ClientContext, config: Config = { repoUrl: DEFAULT_RE
     key: MEMO_PANEL_ID,
   }, () => React.createElement(MemoBoard, {
     controller,
+    newSession,
     t: (key: MemoKey) => ctx.locale.bind(NS)(key),
     close,
     openUrl: (url: string) => { window.open(url, '_blank', 'noopener,noreferrer') },

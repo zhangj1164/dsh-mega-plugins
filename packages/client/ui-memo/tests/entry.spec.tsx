@@ -34,7 +34,11 @@ interface GlyphProps {
  * rather than an element — so the entry point itself has to be exercised, not
  * just the component it renders.
  */
-function applyPlugin(options: Parameters<typeof createFakeRpc>[0] = {}) {
+interface PluginShell {
+  readonly workspaces?: { readonly workspaceId: string; readonly title: string; readonly path: string }[]
+}
+
+function applyPlugin(options: Parameters<typeof createFakeRpc>[0] = {}, shell: PluginShell = {}) {
   const rpc = createFakeRpc(options)
   const dictionaries: Record<string, unknown> = {}
   const effects: (() => void)[] = []
@@ -43,6 +47,31 @@ function applyPlugin(options: Parameters<typeof createFakeRpc>[0] = {}) {
   const selectedPanels: (string | null)[] = []
   let glyph: ((props: GlyphProps) => React.ReactElement) | null = null
   let element: React.ReactElement | null = null
+  const workspaceSnapshot = { phase: 'ready' as const, items: shell.workspaces ?? [] }
+  const createRequests: unknown[] = []
+  const draftRequests: { binding: unknown; options: unknown }[] = []
+  const openedSessions: string[] = []
+  const sessions = {
+    create: vi.fn(async (request: unknown) => {
+      createRequests.push(request)
+      return 'session-new'
+    }),
+    retain: vi.fn(() => ({ binding: {}, release: vi.fn() })),
+  }
+  const conversation = {
+    input: {
+      requestDraftInitialization: vi.fn((binding: unknown, options: unknown) => {
+        draftRequests.push({ binding, options })
+        return 'applied'
+      }),
+    },
+  }
+  const uiWorkspace = {
+    openSession: vi.fn((sessionId: string) => { openedSessions.push(sessionId) }),
+  }
+  const workspaces = {
+    list: { getSnapshot: () => workspaceSnapshot, subscribe: () => () => undefined },
+  }
 
   const ctx = {
     effect(callback: () => void | (() => void)): void {
@@ -56,6 +85,10 @@ function applyPlugin(options: Parameters<typeof createFakeRpc>[0] = {}) {
       if (name !== 'connection') return undefined
       return { rpc: { call: rpc.call } }
     },
+    sessions,
+    conversation,
+    uiWorkspace,
+    workspaces,
     layout: {
       selectPanel(panelId: string | null): void {
         selectedPanels.push(panelId)
@@ -96,12 +129,25 @@ function applyPlugin(options: Parameters<typeof createFakeRpc>[0] = {}) {
     dictionaries,
     selectedPanels,
     glyph: glyph as ((props: GlyphProps) => React.ReactElement) | null,
+    createRequests,
+    draftRequests,
+    openedSessions,
   }
 }
 
 describe('ui-memo client entry point', () => {
   it('declares exactly the services it reads', () => {
-    expect(inject).toEqual(['slots', 'layout', 'locale', 'theme', 'connection'])
+    expect(inject).toEqual([
+      'slots',
+      'layout',
+      'locale',
+      'theme',
+      'connection',
+      'sessions',
+      'workspaces',
+      'conversation',
+      'uiWorkspace',
+    ])
   })
 
   it('registers one sidebar entry and one main panel, sharing the panel id', () => {
@@ -227,6 +273,23 @@ describe('ui-memo client entry point', () => {
     expect(screen.getByRole('button', { name: zh.addIssue })).toBeTruthy()
     expect(screen.getByRole('button', { name: zh.close })).toBeTruthy()
     expect(rpc.calls.some(call => call.endpoint === 'memo/listPeriods')).toBe(true)
+  })
+
+  it('creates a session through the shell services and fills its draft', async () => {
+    const week = isoWeekId(new Date())
+    const { element, createRequests, draftRequests, openedSessions } = applyPlugin(
+      { weeks: { [week]: { entries: [{ id: 'a', content: 'from the shell', createdAt: 1 }] } } },
+      { workspaces: [{ workspaceId: 'ws-one', title: 'One', path: 'C:\\one' }] },
+    )
+    render(element)
+    await waitFor(() => { expect(screen.getByText('from the shell')).toBeTruthy() })
+
+    fireEvent.click(screen.getByRole('button', { name: zh.newSession }))
+
+    await waitFor(() => { expect(createRequests).toEqual([{ workspaceId: 'ws-one' }]) })
+    expect(draftRequests).toHaveLength(1)
+    expect(draftRequests[0]?.options).toEqual({ prompt: 'from the shell', whenDraftExists: 'replace' })
+    expect(openedSessions).toEqual(['session-new'])
   })
 
   it('reloads when the connection resets', async () => {
