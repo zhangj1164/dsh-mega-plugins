@@ -45,6 +45,13 @@ import {
 } from './logic.ts'
 import { MemoGuide } from './MemoGuide.tsx'
 import type { MemoKey } from './locales.ts'
+import {
+  filterNewSessionWorkspaces,
+  NewSessionDraftBlockedError,
+  type NewSessionBridge,
+  type NewSessionWorkspace,
+  type NewSessionWorkspaceSnapshot,
+} from './new-session.ts'
 
 /** Translate function for this plugin's dictionary. */
 export type Translate = (key: MemoKey) => string
@@ -61,6 +68,35 @@ export interface MemoBoardProps {
   readonly openUrl: (url: string) => void
   /** Copy text to the clipboard. Injected so the board stays testable. */
   readonly copyText: (text: string) => Promise<void>
+  /** Create a brand-new workspace Session with a card's text as its draft. */
+  readonly newSession: NewSessionBridge
+}
+
+/** Why the new-session action cannot run for a card, if it cannot. */
+type NewSessionBlock = 'pending' | 'noWorkspace' | 'emptyContent'
+
+/** Describe why the new-session action is unavailable. */
+function newSessionBlockText(block: NewSessionBlock, t: Translate): string {
+  switch (block) {
+    case 'pending': return t('newSessionPending')
+    case 'noWorkspace': return t('newSessionNoWorkspace')
+    case 'emptyContent': return t('newSessionEmptyContent')
+  }
+}
+
+/** Why the action is blocked for this content, or `undefined` when it may run. */
+function newSessionBlockFor(content: string, snapshot: NewSessionWorkspaceSnapshot): NewSessionBlock | undefined {
+  if (snapshot.phase !== 'ready') return 'pending'
+  if (snapshot.items.length === 0) return 'noWorkspace'
+  if (content.trim() === '') return 'emptyContent'
+  return undefined
+}
+
+/** A failed direct creation, kept so the error dialog can retry the same workspace. */
+interface NewSessionFailure {
+  readonly text: string
+  readonly workspaceId: string
+  readonly message: string
 }
 
 /**
@@ -98,6 +134,7 @@ const ICON = {
   archive: 'M2.5 3.5h11v2.5h-11zM3.5 6v6.5h9V6M6.5 8.5h3',
   unarchive: 'M2.5 3.5h11v2.5h-11zM3.5 6v6.5h9V6M8 12V7.5M6.25 9.25L8 7.5l1.75 1.75',
   guide: 'M2.5 3.5h4A1.5 1.5 0 0 1 8 5v8a1.5 1.5 0 0 0-1.5-1.5h-4zM13.5 3.5h-4A1.5 1.5 0 0 0 8 5v8a1.5 1.5 0 0 1 1.5-1.5h4z',
+  newSession: 'M2.5 3.5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8.5l-3 2.5v-2.5H2.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM8 5.5v4M6 7.5h4',
 } as const
 
 /** One inline icon. */
@@ -167,7 +204,7 @@ function ResultCard({ title, collapsed, t, onToggle, onClose, children }: Result
  * @param props - controller, translator, and shell affordances.
  * @returns the board element.
  */
-export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoardProps): React.ReactElement {
+export function MemoBoard({ controller, t, close, openUrl, copyText, newSession }: MemoBoardProps): React.ReactElement {
   const view = useView(controller)
   // Held in a local so every branch below reads one settled value rather than
   // re-reading a field the controller may replace between renders.
@@ -199,10 +236,77 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
     const pending = pendingGuideSteps(GUIDE_STEPS, controller.guideSeenVersion())
     return pending.length > 0 ? pending : null
   })
+  const [newSessionPicker, setNewSessionPicker] = React.useState<{ text: string } | null>(null)
+  const [newSessionError, setNewSessionError] = React.useState<string | null>(null)
+  const [newSessionFailure, setNewSessionFailure] = React.useState<NewSessionFailure | null>(null)
+  const [newSessionBusy, setNewSessionBusy] = React.useState(false)
+  /** Synchronous guard so two clicks before the first re-render cannot both create. */
+  const newSessionBusyRef = React.useRef(false)
+  /** The shell's workspace list; the picker shows its rows in the shell's order. */
+  const newSessionWorkspaces = React.useSyncExternalStore(
+    React.useCallback((listener: () => void) => newSession.workspaces.subscribe(listener), [newSession]),
+    React.useCallback(() => newSession.workspaces.getSnapshot(), [newSession]),
+  )
 
   React.useEffect(() => {
     if (view.status === 'cold') void controller.refresh()
   }, [view.status, controller])
+
+  /** A failure's user-facing text; the blocked case gets the actionable hint. */
+  const newSessionFailureMessage = (error: unknown): string => {
+    if (error instanceof NewSessionDraftBlockedError) return t('newSessionBlocked')
+    const message = error instanceof Error ? error.message : String(error)
+    return message.trim() === '' ? t('newSessionFailed') : message
+  }
+
+  /** Create in the chosen workspace and navigate; keep a failure where the user can retry it. */
+  const runNewSession = async (
+    workspaceId: string,
+    content: string,
+    from: 'picker' | 'direct',
+  ): Promise<void> => {
+    if (newSessionBusyRef.current) return
+    newSessionBusyRef.current = true
+    setNewSessionBusy(true)
+    try {
+      await newSession.create(workspaceId, content)
+      newSession.rememberWorkspace(workspaceId)
+      setNewSessionPicker(null)
+      setNewSessionError(null)
+      setNewSessionFailure(null)
+    } catch (error) {
+      const message = newSessionFailureMessage(error)
+      // The picker stays open with the error inline; a direct creation has no
+      // dialog to return to, so its error gets a small retry dialog instead.
+      if (from === 'picker') setNewSessionError(message)
+      else setNewSessionFailure({ text: content, workspaceId, message })
+    } finally {
+      newSessionBusyRef.current = false
+      setNewSessionBusy(false)
+    }
+  }
+
+  /** One workspace creates directly; several open the picker; blocked content does nothing. */
+  const requestNewSession = (content: string): void => {
+    if (newSessionBusyRef.current) return
+    const snapshot = newSession.workspaces.getSnapshot()
+    if (newSessionBlockFor(content, snapshot) !== undefined) return
+    if (snapshot.items.length === 1) {
+      void runNewSession(snapshot.items[0].workspaceId, content, 'direct')
+      return
+    }
+    setNewSessionError(null)
+    setNewSessionPicker({ text: content })
+  }
+
+  /** Save the edited text first; only a successful save lets the new Session inherit it. */
+  const submitEditAndNewSession = async (): Promise<void> => {
+    if (editing === null || newSessionBusyRef.current) return
+    if (!await controller.updateCard(editing.card, editing.text)) return
+    const content = editing.text
+    setEditing(null)
+    requestNewSession(content)
+  }
 
   const submitDraft = async (): Promise<void> => {
     if (await controller.addCard(draft)) setDraft('')
@@ -476,10 +580,12 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
               copied: copied === card.id,
               disabled: view.busy,
               archived: view.archivedWeekIds.has(card.weekId),
+              newSessionBlocked: newSessionBlockFor(card.content, newSessionWorkspaces),
               onOpen: () => setOpenCard(card),
               onEdit: () => setEditing({ card, text: card.content }),
               onCopy: () => void copyCard(card),
               onDelete: () => setPendingDelete(card),
+              onNewSession: () => requestNewSession(card.content),
               onUnarchive: () => {
                 // A card knows its week, not its quarter; the host-resolved
                 // archive does the mapping, and unarchiving releases the whole
@@ -638,6 +744,13 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
           archived: controller.isArchived(openCard),
           onClose: () => setOpenCard(null),
           onEdit: () => { setEditing({ card: openCard, text: openCard.content }); setOpenCard(null) },
+          newSessionBlocked: newSessionBlockFor(openCard.content, newSessionWorkspaces),
+          newSessionBusy,
+          onNewSession: () => {
+            const content = openCard.content
+            setOpenCard(null)
+            requestNewSession(content)
+          },
           onUnarchive: () => {
             const quarter = controller.archivedQuarterOf(openCard)
             if (quarter !== undefined) void controller.unarchiveQuarter(quarter.label)
@@ -650,11 +763,39 @@ export function MemoBoard({ controller, t, close, openUrl, copyText }: MemoBoard
     editing !== null
       ? React.createElement(EditDialog, {
           text: editing.text,
-          busy: view.busy,
+          busy: view.busy || newSessionBusy,
           t,
+          newSessionBlocked: newSessionBlockFor(editing.text, newSessionWorkspaces),
           onChange: text => setEditing({ card: editing.card, text }),
           onCancel: () => setEditing(null),
           onConfirm: () => void submitEdit(),
+          onNewSession: () => void submitEditAndNewSession(),
+        })
+      : null,
+
+    // ── New-session workspace picker / direct-path error ──
+    newSessionPicker !== null
+      ? React.createElement(NewSessionDialog, {
+          t,
+          workspaces: newSessionWorkspaces.items,
+          initialWorkspaceId: newSession.lastWorkspaceId(),
+          busy: newSessionBusy,
+          error: newSessionError,
+          onCancel: () => { if (!newSessionBusy) { setNewSessionPicker(null); setNewSessionError(null) } },
+          onConfirm: workspaceId => { void runNewSession(workspaceId, newSessionPicker.text, 'picker') },
+        })
+      : null,
+
+    newSessionFailure !== null
+      ? React.createElement(NewSessionErrorDialog, {
+          t,
+          message: newSessionFailure.message,
+          busy: newSessionBusy,
+          onClose: () => { if (!newSessionBusy) setNewSessionFailure(null) },
+          onRetry: () => {
+            const failure = newSessionFailure
+            void runNewSession(failure.workspaceId, failure.text, 'direct')
+          },
         })
       : null,
 
@@ -984,17 +1125,21 @@ function ModelSplitButton({ controller, view, t, onAnalyze }: ModelSplitButtonPr
 }
 
 /** One card in the grid. */
-function CardTile({ card, t, copied, disabled, archived, onOpen, onEdit, onCopy, onDelete, onUnarchive }: {
+function CardTile({
+  card, t, copied, disabled, archived, newSessionBlocked, onOpen, onEdit, onCopy, onDelete, onUnarchive, onNewSession,
+}: {
   card: MemoCard
   t: Translate
   copied: boolean
   disabled: boolean
   archived: boolean
+  newSessionBlocked: NewSessionBlock | undefined
   onOpen: () => void
   onEdit: () => void
   onCopy: () => void
   onDelete: () => void
   onUnarchive: () => void
+  onNewSession: () => void
 }): React.ReactElement {
   return React.createElement('article', {
     className: 'dsh-memo-card',
@@ -1019,6 +1164,16 @@ function CardTile({ card, t, copied, disabled, archived, onOpen, onEdit, onCopy,
     ),
     React.createElement('div', { className: 'dsh-memo-cardFoot' },
       React.createElement(CardAction, { tip: t('viewCard'), path: ICON.view, onClick: onOpen, disabled }),
+      // The new session never writes to the card, so the archive does not
+      // withhold it: archived cards stay readable and stay usable.
+      React.createElement(CardAction, {
+        key: 'session',
+        tip: newSessionBlocked === undefined ? t('newSession') : newSessionBlockText(newSessionBlocked, t),
+        label: t('newSession'),
+        path: ICON.newSession,
+        onClick: onNewSession,
+        disabled: disabled || newSessionBlocked !== undefined,
+      }),
       archived
         // The edit slot becomes the way out of the archive: an archived card has
         // nothing to edit, and delete/duplicate would change an archive the user
@@ -1040,8 +1195,10 @@ function CardTile({ card, t, copied, disabled, archived, onOpen, onEdit, onCopy,
 }
 
 /** One icon-only card action with a tooltip. */
-function CardAction({ tip, path, onClick, disabled, danger = false }: {
+function CardAction({ tip, label, path, onClick, disabled, danger = false }: {
   tip: string
+  /** Accessible name; defaults to the tooltip text. */
+  label?: string
   path: string
   onClick: () => void
   disabled: boolean
@@ -1051,7 +1208,7 @@ function CardAction({ tip, path, onClick, disabled, danger = false }: {
     type: 'button',
     className: danger ? 'dsh-memo-iconBtn dsh-memo-iconBtn--danger' : 'dsh-memo-iconBtn',
     'data-tip': tip,
-    'aria-label': tip,
+    'aria-label': label ?? tip,
     disabled,
     onClick,
   }, React.createElement(Icon, { path }))
@@ -1129,13 +1286,18 @@ function useDialogFocus(
 }
 
 /** Read-only detail dialog for one card. */
-function DetailDialog({ card, t, archived, onClose, onEdit, onUnarchive }: {
+function DetailDialog({
+  card, t, archived, onClose, onEdit, onUnarchive, onNewSession, newSessionBlocked, newSessionBusy,
+}: {
   card: MemoCard
   t: Translate
   archived: boolean
   onClose: () => void
   onEdit: () => void
   onUnarchive: () => void
+  onNewSession: () => void
+  newSessionBlocked: NewSessionBlock | undefined
+  newSessionBusy: boolean
 }): React.ReactElement {
   const dialog = React.useRef<HTMLDivElement | null>(null)
   useDialogEscape(onClose)
@@ -1159,6 +1321,8 @@ function DetailDialog({ card, t, archived, onClose, onEdit, onUnarchive }: {
         React.createElement('time', { dateTime: new Date(card.createdAt).toISOString() },
           new Date(card.createdAt).toLocaleString())),
       React.createElement('pre', { className: 'dsh-memo-pre' }, card.content),
+      React.createElement('p', { className: 'dsh-memo-hint' },
+        newSessionBlocked === undefined ? t('newSessionHint') : newSessionBlockText(newSessionBlocked, t)),
       React.createElement('div', { className: 'dsh-memo-actions' },
         // Same rule as the card's action row: an archived card has no edit slot,
         // it has a way out of the archive. Leaving an edit button here would put
@@ -1166,18 +1330,26 @@ function DetailDialog({ card, t, archived, onClose, onEdit, onUnarchive }: {
         archived
           ? React.createElement('button', { type: 'button', className: 'dsh-memo-btn', onClick: onUnarchive }, t('unarchiveQuarter'))
           : React.createElement('button', { type: 'button', className: 'dsh-memo-btn', onClick: onEdit }, t('editEntry')),
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsh-memo-btn',
+          disabled: newSessionBlocked !== undefined || newSessionBusy,
+          onClick: onNewSession,
+        }, t('newSession')),
         React.createElement('button', { type: 'button', className: 'dsh-memo-btn', onClick: onClose }, t('close'))),
     ))
 }
 
 /** Edit dialog for one card. */
-function EditDialog({ text, busy, t, onChange, onCancel, onConfirm }: {
+function EditDialog({ text, busy, t, onChange, onCancel, onConfirm, onNewSession, newSessionBlocked }: {
   text: string
   busy: boolean
   t: Translate
   onChange: (text: string) => void
   onCancel: () => void
   onConfirm: () => void
+  onNewSession: () => void
+  newSessionBlocked: NewSessionBlock | undefined
 }): React.ReactElement {
   const dialog = React.useRef<HTMLDivElement | null>(null)
   const field = React.useRef<HTMLTextAreaElement | null>(null)
@@ -1201,10 +1373,20 @@ function EditDialog({ text, busy, t, onChange, onCancel, onConfirm }: {
         onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value),
       }),
       React.createElement('p', { className: 'dsh-memo-hint' }, t('forceConfirmText')),
+      React.createElement('p', { className: 'dsh-memo-hint' },
+        newSessionBlocked === undefined ? t('newSessionHint') : newSessionBlockText(newSessionBlocked, t)),
       React.createElement('div', { className: 'dsh-memo-actions' },
         React.createElement('button', {
           type: 'button', className: 'dsh-memo-btn', disabled: busy || text.trim().length === 0, onClick: onConfirm,
         }, t('confirm')),
+        // Saving the edited text is part of this action: a new session must
+        // inherit exactly what the textarea shows, never a stale saved copy.
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsh-memo-btn',
+          disabled: busy || newSessionBlocked !== undefined,
+          onClick: onNewSession,
+        }, t('newSession')),
         React.createElement('button', { type: 'button', className: 'dsh-memo-btn', onClick: onCancel }, t('cancel'))),
     ))
 }
@@ -1238,6 +1420,231 @@ function ConfirmDialog({ message, confirmLabel, cancelLabel, busy, onCancel, onC
           ref: cancel, type: 'button', className: 'dsh-memo-btn', onClick: onCancel,
         }, cancelLabel)),
     ))
+}
+
+/** Props of {@link NewSessionDialog}. */
+interface NewSessionDialogProps {
+  /** Locale lookup. */
+  readonly t: Translate
+  /** Registered workspaces in the shell's order. */
+  readonly workspaces: readonly NewSessionWorkspace[]
+  /** Workspace highlighted first, when the remembered one is still present. */
+  readonly initialWorkspaceId: string | undefined
+  /** Whether a creation is in flight. */
+  readonly busy: boolean
+  /** Why the last attempt failed; shown inside the dialog. */
+  readonly error: string | null
+  /** Dismiss the dialog; ignored while a creation is in flight. */
+  readonly onCancel: () => void
+  /** Confirm the highlighted workspace. */
+  readonly onConfirm: (workspaceId: string) => void
+}
+
+/**
+ * Single-select workspace picker for a memo card's new Session.
+ *
+ * The shell's Workspaces list is the only source. Rows keep the shell's order
+ * and show both title and path; the search field filters either. Focus stays
+ * in the search field, Arrow Up/Down move the highlight, and Enter or the
+ * primary button confirms it. Confirming is always explicit: the remembered
+ * workspace is only the initial highlight.
+ */
+function NewSessionDialog({
+  t,
+  workspaces,
+  initialWorkspaceId,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: NewSessionDialogProps): React.ReactElement {
+  const dialog = React.useRef<HTMLDivElement | null>(null)
+  const search = React.useRef<HTMLInputElement | null>(null)
+  const [query, setQuery] = React.useState('')
+  const [selectedId, setSelectedId] = React.useState<string>(() => {
+    if (initialWorkspaceId !== undefined && workspaces.some(item => item.workspaceId === initialWorkspaceId)) {
+      return initialWorkspaceId
+    }
+    return workspaces[0]?.workspaceId ?? ''
+  })
+  const titleId = React.useId()
+  const hintId = React.useId()
+  const listId = React.useId()
+
+  useDialogEscape(() => { if (!busy) onCancel() })
+  useDialogFocus(dialog, search)
+
+  // A workspace can disappear from the shell while the dialog is open. Keep
+  // the highlight on a row that still exists rather than confirm a stale id.
+  React.useEffect(() => {
+    if (workspaces.length === 0) return
+    if (workspaces.some(item => item.workspaceId === selectedId)) return
+    setSelectedId(workspaces[0].workspaceId)
+  }, [workspaces, selectedId])
+
+  const filtered = filterNewSessionWorkspaces(workspaces, query)
+  const selectedIndex = filtered.findIndex(item => item.workspaceId === selectedId)
+  const selected = selectedIndex >= 0 ? filtered[selectedIndex] : undefined
+
+  // A highlighted row scrolled out of view would make the keyboard move look
+  // like it did nothing.
+  React.useEffect(() => {
+    if (selectedIndex < 0 || dialog.current === null) return
+    const node = dialog.current.querySelector<HTMLElement>('[data-selected]')
+    if (node !== null && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'nearest' })
+  }, [selectedIndex, query])
+
+  const select = (index: number): void => {
+    if (filtered.length === 0) return
+    setSelectedId(filtered[(index + filtered.length) % filtered.length].workspaceId)
+  }
+
+  const changeQuery = (value: string): void => {
+    setQuery(value)
+    const next = filterNewSessionWorkspaces(workspaces, value)
+    // Typing past the highlighted row should leave a row ready to confirm,
+    // not a stale id the list no longer shows.
+    if (next.length > 0 && !next.some(item => item.workspaceId === selectedId)) {
+      setSelectedId(next[0].workspaceId)
+    }
+  }
+
+  const cancel = (): void => { if (!busy) onCancel() }
+  const confirm = (): void => {
+    if (busy || selected === undefined) return
+    onConfirm(selected.workspaceId)
+  }
+
+  return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
+    React.createElement('div', {
+      ref: dialog,
+      tabIndex: -1,
+      className: 'dsh-memo-dialog dsh-memo-newSessionDialog',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': titleId,
+      'aria-describedby': hintId,
+    },
+      React.createElement('div', { className: 'dsh-memo-dialogHead' },
+        React.createElement('h3', { id: titleId, className: 'dsh-memo-dialogTitle' }, t('newSession')),
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsh-memo-iconBtn dsh-memo-dialogClose',
+          'aria-label': t('close'),
+          title: t('close'),
+          'data-tip': t('close'),
+          disabled: busy,
+          onClick: cancel,
+        }, React.createElement(Icon, { path: ICON.close }))),
+      React.createElement('p', { id: hintId, className: 'dsh-memo-hint' }, t('newSessionPickHint')),
+      React.createElement('input', {
+        ref: search,
+        type: 'search',
+        className: 'dsh-memo-input dsh-memo-newSessionSearch',
+        value: query,
+        placeholder: t('newSessionSearch'),
+        'aria-label': t('newSessionSearch'),
+        'aria-controls': filtered.length === 0 ? undefined : listId,
+        'aria-activedescendant': selected === undefined ? undefined : `${listId}-${selectedIndex}`,
+        disabled: busy,
+        onChange: (event: React.ChangeEvent<HTMLInputElement>) => changeQuery(event.target.value),
+        onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            select(selectedIndex < 0 ? 0 : selectedIndex + 1)
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            select(selectedIndex < 0 ? filtered.length - 1 : selectedIndex - 1)
+          } else if (event.key === 'Home') {
+            event.preventDefault()
+            select(0)
+          } else if (event.key === 'End') {
+            event.preventDefault()
+            select(filtered.length - 1)
+          } else if (event.key === 'Enter') {
+            event.preventDefault()
+            confirm()
+          }
+        },
+      }),
+      filtered.length === 0
+        ? React.createElement('div', { className: 'dsh-memo-empty' }, t('newSessionNoMatch'))
+        : React.createElement('div', {
+            id: listId,
+            className: 'dsh-memo-newSessionList',
+            role: 'listbox',
+            'aria-label': t('newSessionWorkspaces'),
+          },
+            ...filtered.map((item, index) => React.createElement('div', {
+              key: item.workspaceId,
+              id: `${listId}-${index}`,
+              role: 'option',
+              'aria-selected': index === selectedIndex,
+              className: 'dsh-memo-newSessionRow',
+              'data-selected': index === selectedIndex ? '' : undefined,
+              onClick: () => { if (!busy) setSelectedId(item.workspaceId) },
+            },
+              React.createElement('span', { className: 'dsh-memo-sessionMain' },
+                React.createElement('span', { className: 'dsh-memo-sessionTitle' }, item.title),
+                React.createElement('span', { className: 'dsh-memo-sessionMeta' }, item.path))))),
+      error !== null
+        ? React.createElement('div', { className: 'dsh-memo-error', role: 'alert' }, error)
+        : null,
+      React.createElement('div', { className: 'dsh-memo-dialogFoot' },
+        React.createElement('span', { className: 'dsh-memo-footNote' }, selected === undefined ? '' : selected.title),
+        React.createElement('button', {
+          type: 'button', className: 'dsh-memo-btn', disabled: busy, onClick: cancel,
+        }, t('cancel')),
+        React.createElement('button', {
+          type: 'button', className: 'dsh-memo-btn dsh-memo-btn--primary', disabled: busy || selected === undefined, onClick: confirm,
+        }, busy ? t('newSessionCreating') : t('newSessionCreate')))),
+  )
+}
+
+/** Props of {@link NewSessionErrorDialog}. */
+interface NewSessionErrorDialogProps {
+  /** Locale lookup. */
+  readonly t: Translate
+  /** The host's failure message. */
+  readonly message: string
+  /** Whether the retry is in flight. */
+  readonly busy: boolean
+  /** Dismiss the dialog; ignored while a retry is in flight. */
+  readonly onClose: () => void
+  /** Retry the creation in the same workspace. */
+  readonly onRetry: () => void
+}
+
+/**
+ * The error after a single-workspace direct creation fails.
+ *
+ * There was no picker to return to, so the message needs a surface of its own;
+ * retry repeats the same workspace, close leaves the card untouched. Focus
+ * starts on the way out, like every other alert on this board.
+ */
+function NewSessionErrorDialog({ t, message, busy, onClose, onRetry }: NewSessionErrorDialogProps): React.ReactElement {
+  const dialog = React.useRef<HTMLDivElement | null>(null)
+  const close = React.useRef<HTMLButtonElement | null>(null)
+  useDialogEscape(() => { if (!busy) onClose() })
+  useDialogFocus(dialog, close)
+  return React.createElement('div', { className: 'dsh-memo-overlay', role: 'presentation' },
+    React.createElement('div', {
+      ref: dialog,
+      tabIndex: -1,
+      className: 'dsh-memo-dialog',
+      role: 'alertdialog',
+      'aria-modal': 'true',
+      'aria-label': t('newSessionFailed'),
+    },
+      React.createElement('h3', { className: 'dsh-memo-subtitle' }, t('newSessionFailed')),
+      React.createElement('p', { className: 'dsh-memo-hint' }, message),
+      React.createElement('div', { className: 'dsh-memo-actions' },
+        React.createElement('button', {
+          type: 'button', className: 'dsh-memo-btn dsh-memo-btn--primary', disabled: busy, onClick: onRetry,
+        }, busy ? t('newSessionCreating') : t('newSessionRetry')),
+        React.createElement('button', {
+          ref: close, type: 'button', className: 'dsh-memo-btn', disabled: busy, onClick: onClose,
+        }, t('close')))))
 }
 
 /** Props of {@link SessionSummaryDialog}. */

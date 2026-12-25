@@ -1021,6 +1021,39 @@ export const CSS_TEXT = `
   color: var(--dsh-memo-text-2);
   margin-right: auto;
 }
+/* ── Memo card → new workspace Session picker ── */
+.dsh-memo-newSessionDialog { width: min(520px, 100%); }
+.dsh-memo-newSessionSearch { flex: 0 0 auto; min-width: 0; }
+.dsh-memo-newSessionList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  max-height: 300px;
+  overflow: auto;
+  padding: 2px;
+}
+.dsh-memo-newSessionRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  cursor: pointer;
+}
+.dsh-memo-newSessionRow:hover { background: var(--dsh-memo-hover); }
+.dsh-memo-newSessionRow[data-selected] {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-interactive-bg-active, var(--dsh-memo-hover));
+}
+.dsh-memo-newSessionDialog .dsh-memo-footNote {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @keyframes dsh-memo-guide-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
