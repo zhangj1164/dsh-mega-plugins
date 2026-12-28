@@ -11,7 +11,7 @@ DSH Web 的 OpenWiki 预览插件：在当前工作区中定位 OpenWiki，用�
 | 检测 OpenWiki | 读取工作区的 `openwiki/` 目录，并用阅读器自身使用的同一组标记进行判定。 |
 | 提供服务 | 启动 `openwiki visualize <wiki> --port <p> --no-open`，并读取 CLI 实际绑定的端口。 |
 | 嵌入预览 | 注册自己的右侧边栏标签页类型，其内容体是指向回环地址的沙箱 iframe。 |
-| 检查环境 | 报告 openwiki 版本、DSH 版本，以及两者是否达到各自的配置下限。 |
+| 检查环境 | 从已安装的 openwiki 包清单读取版本（清单不可达时回退到 `--help` 横幅），报告 DSH 版本，并判定两者是否达到各自的配置下限。 |
 | 显示版本并更新 | 展示自身版本，启动时检查一次仓库，并可按需安装最新版本。 |
 
 ## 环境要求
@@ -100,7 +100,7 @@ dsh plugin --profile web add @zhangj1164/dsh-openwiki-visualize
 pnpm run build && pnpm run test && pnpm run gates
 ```
 
-纯决策逻辑——版本比较、启动横幅解析、候选端口与 Wiki 判定——位于 `src/environment.ts`，其测试无需一台恰好装了 openwiki 的机器。主机服务针对打桩的子进程与仓库进行测试，浏览器端则针对伪造的客户端上下文进行测试。
+纯决策逻辑——版本比较、启动横幅解析、候选端口与 Wiki 判定——位于 `src/environment.ts`，其测试无需一台恰好装了 openwiki 的机器。主机服务针对打桩的子进程与仓库进行测试（包括一组用于验证基于清单发现版本的临时全局安装目录），浏览器端则针对伪造的客户端上下文进行测试。
 
 本插件所依赖的、经过验证的 openwiki 接口，以及此前的浏览器插件调研，分别记录在 [OpenWiki 可视化参考文档](../../../docs/openwiki-visualize-reference.md) 与 [浏览器插件分析报告](../../../docs/browser-plugin-analysis.md) 中。
 

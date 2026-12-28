@@ -1,7 +1,7 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import OpenWikiVisualizeService from '../src/index.ts'
 
@@ -132,6 +132,14 @@ const OPENWIKI_BANNER = [
 const VISUALIZE_BANNER = '\n  OpenWiki visualizer\n  wiki:  {wiki}\n  open:  \u001b[36mhttp://127.0.0.1:4321\u001b[0m\n'
 
 const roots: string[] = []
+let savedPath: string | undefined
+
+beforeEach(() => {
+  // Keep the version probe independent of an openwiki installed on the host:
+  // every existing test answers the banner fallback through the spawn harness.
+  savedPath = process.env.PATH
+  process.env.PATH = ''
+})
 
 /** Create a workspace holding an openwiki directory. */
 async function makeWorkspace(files: readonly string[] = ['index.md', 'guide.md']): Promise<string> {
@@ -142,6 +150,34 @@ async function makeWorkspace(files: readonly string[] = ['index.md', 'guide.md']
   await mkdir(wiki, { recursive: true })
   for (const name of files) await writeFile(join(wiki, name), `# ${name}\n`, 'utf8')
   return root
+}
+
+/**
+ * Lay out an npm-style global openwiki install and return its command.
+ *
+ * POSIX runs a symlink straight to the package entry; Windows runs the `.cmd`
+ * shim in the prefix root, one `node_modules/openwiki` hop from the manifest.
+ */
+async function makeOpenwikiInstall(version: string): Promise<{ command: string; manifest: string }> {
+  const prefix = await mkdtemp(join(tmpdir(), 'dsh-openwiki-install-'))
+  roots.push(prefix)
+  const pkg = join(prefix, 'node_modules', 'openwiki')
+  await mkdir(join(pkg, 'dist', 'cli'), { recursive: true })
+  const manifest = join(pkg, 'package.json')
+  await writeFile(manifest, JSON.stringify({ name: 'openwiki', version }), 'utf8')
+  const entry = join(pkg, 'dist', 'cli', 'cli.js')
+  await writeFile(entry, '#!/usr/bin/env node\n', 'utf8')
+  if (process.platform === 'win32') {
+    const command = join(prefix, 'openwiki.cmd')
+    await writeFile(command, '@"%dp0%\\node_modules\\openwiki\\dist\\cli\\cli.js" %*\r\n', 'utf8')
+    return { command, manifest }
+  }
+  await chmod(entry, 0o755)
+  const bin = join(prefix, 'bin')
+  await mkdir(bin, { recursive: true })
+  const command = join(bin, 'openwiki')
+  await symlink(entry, command)
+  return { command, manifest }
 }
 
 /** Mount the service on a real Cordis context. */
@@ -184,6 +220,8 @@ function respondWithVersions(openwikiVersion = '0.7.2'): void {
 }
 
 afterEach(async () => {
+  if (savedPath === undefined) delete process.env.PATH
+  else process.env.PATH = savedPath
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   harness.reset()
@@ -239,6 +277,54 @@ describe('OpenWikiVisualizeService environment', () => {
     if (!result.ok) return
     expect(result.value.openwiki.found).toBe(false)
     expect(result.value.openwiki.failure?.code).toBe('openwiki-not-installed')
+    expect(result.value.ok).toBe(false)
+    await ctx.fiber.dispose()
+  })
+
+  it('reads the installed 0.11.0 package manifest when --help prints no banner', async () => {
+    const install = await makeOpenwikiInstall('0.11.0')
+    process.env.PATH = dirname(install.command)
+    harness.respond((command) => {
+      const index = harness.last()
+      if (command === 'openwiki') {
+        // 0.11.0 renders help with Ink; with a piped stdin it prints this
+        // error, exits 0, and never reaches the old version banner.
+        harness.emitStdout(index, 'ERROR Raw mode is not supported on the current process.stdin\n')
+        harness.exit(index, 0)
+        return
+      }
+      harness.emitStdout(index, '0.3.0-rc.3\n')
+      harness.exit(index, 0)
+    })
+    const { ctx, service } = await mount()
+    const result = await service.environment()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.openwiki.found).toBe(true)
+    expect(result.value.openwiki.version).toBe('0.11.0')
+    expect(result.value.openwiki.meetsMinimum).toBe(true)
+    expect(result.value.openwiki.source).toBe(install.manifest)
+    expect(result.value.ok).toBe(true)
+    // The manifest is authoritative; the crashing help view is never asked for.
+    expect(harness.calls.some(call => call.command === 'openwiki')).toBe(false)
+    await ctx.fiber.dispose()
+  })
+
+  it('keeps applying the semver floor to a manifest-derived version', async () => {
+    const install = await makeOpenwikiInstall('0.11.0')
+    process.env.PATH = dirname(install.command)
+    harness.respond(() => {
+      const index = harness.last()
+      harness.emitStdout(index, '0.3.0-rc.3\n')
+      harness.exit(index, 0)
+    })
+    const { ctx, service } = await mount({ minOpenwikiVersion: '0.11.1' })
+    const result = await service.environment()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.openwiki.version).toBe('0.11.0')
+    expect(result.value.openwiki.meetsMinimum).toBe(false)
+    expect(result.value.openwiki.minimumVersion).toBe('0.11.1')
     expect(result.value.ok).toBe(false)
     await ctx.fiber.dispose()
   })

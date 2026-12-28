@@ -11,7 +11,7 @@ OpenWiki preview for DSH Web: it finds the OpenWiki in the selected workspace, s
 | Detects an OpenWiki | Reads the workspace's `openwiki/` directory and classifies it by the same markers the reader itself uses. |
 | Serves it | Spawns `openwiki visualize <wiki> --port <p> --no-open` and reads the port the CLI actually bound. |
 | Embeds it | Registers its own right-Sidebar tab type whose body is a sandboxed iframe pointed at the loopback URL. |
-| Checks the environment | Reports the openwiki version, the DSH release, and whether each meets its configured floor. |
+| Checks the environment | Reads the openwiki version from its installed package manifest (falling back to the `--help` banner), reports the DSH release, and says whether each meets its configured floor. |
 | Reports and updates itself | Shows its own version, checks the registry once at start, and can install the latest release on request. |
 
 ## Requirements
@@ -100,7 +100,7 @@ Checking and installing are separate steps on purpose. The check runs once as th
 pnpm run build && pnpm run test && pnpm run gates
 ```
 
-The pure decisions — version comparison, banner parsing, port candidates, and wiki classification — live in `src/environment.ts` and are tested without a machine that happens to have openwiki installed. The host service is tested against a stubbed subprocess and registry, and the browser half against a fake client context.
+The pure decisions — version comparison, banner parsing, port candidates, and wiki classification — live in `src/environment.ts` and are tested without a machine that happens to have openwiki installed. The host service is tested against a stubbed subprocess and registry, including a temporary global-install layout for manifest-based version discovery, and the browser half against a fake client context.
 
 The verified openwiki surface this plugin builds on, and the browser-plugin survey that preceded it, are recorded in [the OpenWiki visualizer reference](../../../docs/openwiki-visualize-reference.md) and [the browser plugin analysis](../../../docs/browser-plugin-analysis.md).
 

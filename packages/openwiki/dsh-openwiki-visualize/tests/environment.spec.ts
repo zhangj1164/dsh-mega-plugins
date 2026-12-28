@@ -73,6 +73,11 @@ describe('meetsMinimum', () => {
     expect(meetsMinimum('1.0.0', '0.7.2')).toBe(true)
   })
 
+  it('compares smaller numeric identifiers numerically, not as text', () => {
+    expect(compareVersions('0.11.0', '0.7.2')).toBe(1)
+    expect(meetsMinimum('0.11.0', '0.7.2')).toBe(true)
+  })
+
   it('refuses anything below it', () => {
     expect(meetsMinimum('0.7.1', '0.7.2')).toBe(false)
     expect(meetsMinimum('0.7.2-rc.1', '0.7.2')).toBe(false)
