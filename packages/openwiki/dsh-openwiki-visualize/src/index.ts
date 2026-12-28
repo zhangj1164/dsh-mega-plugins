@@ -20,9 +20,9 @@
  */
 
 import { spawn, type ChildProcess } from 'node:child_process'
-import { readFileSync, readdirSync } from 'node:fs'
+import { accessSync, constants, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { dirname, join, posix, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
@@ -212,6 +212,121 @@ function readResolvedVersion(specifier: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * The Windows command suffixes a shell would try for a bare name, in its order.
+ *
+ * @returns lowercase extensions including the leading dot.
+ */
+function windowsCommandExtensions(): readonly string[] {
+  return (process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD')
+    .split(';')
+    .map(extension => extension.trim().toLowerCase())
+    .filter(extension => extension.length > 0)
+}
+
+/**
+ * The files one configured command could name, in the order its shell tries them.
+ *
+ * A bare name is looked up on PATH, an entry with a separator is a path, and on
+ * Windows a name without a PATHEXT suffix is completed with each suffix —
+ * which is why `openwiki` runs the npm `.cmd` shim, not the sibling shell script.
+ *
+ * @param command - a bare executable name or a path.
+ * @returns candidate file paths, none of them executed.
+ */
+function candidateExecutables(command: string): readonly string[] {
+  const windows = process.platform === 'win32'
+  const pathApi = windows ? win32 : posix
+  const suffixes = (base: string): readonly string[] => {
+    if (!windows) return [base]
+    const extensions = windowsCommandExtensions()
+    const lower = base.toLowerCase()
+    if (extensions.some(extension => lower.endsWith(extension))) return [base]
+    return extensions.map(extension => `${base}${extension}`)
+  }
+
+  if (command.includes('/') || command.includes('\\')) return suffixes(pathApi.resolve(command))
+  return (process.env.PATH ?? '')
+    .split(pathApi.delimiter)
+    .map(directory => (windows ? directory.replace(/^"(.*)"$/u, '$1') : directory))
+    .filter(directory => directory.length > 0)
+    .flatMap(directory => suffixes(pathApi.join(directory, command)))
+}
+
+/**
+ * Whether a candidate names a file the current platform could execute.
+ *
+ * @param path - candidate file path.
+ * @returns `true` for an existing file with the execute bit on POSIX.
+ */
+function isRunnableFile(path: string): boolean {
+  try {
+    if (!statSync(path).isFile()) return false
+    if (process.platform !== 'win32') accessSync(path, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Read one manifest's version, accepting only OpenWiki's own package.json.
+ *
+ * @param path - candidate `package.json` path.
+ * @returns the version, or `undefined` for any other manifest or an unreadable file.
+ */
+function readOpenwikiManifest(path: string): string | undefined {
+  try {
+    const manifest = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown; version?: unknown }
+    return manifest.name === 'openwiki' && typeof manifest.version === 'string' ? manifest.version : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Discover the installed OpenWiki package behind the configured command.
+ *
+ * OpenWiki 0.11.0 renders `--help` through Ink, which refuses a piped stdin and
+ * prints no version banner, so the package manifest is the authoritative
+ * source. It sits beside the command file: directly above the real CLI entry
+ * (following symlinks), or one `node_modules/openwiki` hop from an npm global
+ * prefix's shim.
+ *
+ * @param command - the configured executable name or path.
+ * @returns the manifest's version and path, or `undefined` when neither is found.
+ */
+function findInstalledOpenwiki(command: string): { version: string; manifest: string } | undefined {
+  const executable = candidateExecutables(command).find(isRunnableFile)
+  if (executable === undefined) return undefined
+
+  let realExecutable = executable
+  try {
+    realExecutable = realpathSync(executable)
+  } catch {
+    // An unresolvable link still says where the command entry itself lives.
+  }
+
+  for (const entry of new Set([executable, realExecutable])) {
+    let directory = dirname(entry)
+    for (;;) {
+      const manifests = [
+        join(directory, 'package.json'),
+        join(directory, 'node_modules', 'openwiki', 'package.json'),
+        join(directory, 'lib', 'node_modules', 'openwiki', 'package.json'),
+      ]
+      for (const manifest of manifests) {
+        const version = readOpenwikiManifest(manifest)
+        if (version !== undefined) return { version, manifest }
+      }
+      const parent = dirname(directory)
+      if (parent === directory) break
+      directory = parent
+    }
+  }
+  return undefined
 }
 
 /**
@@ -541,18 +656,29 @@ export class OpenWikiVisualizeService extends TypertRemoteService {
   /** Probe the openwiki CLI and its version. */
   private async probeOpenwiki(): Promise<OpenWikiToolInfo> {
     const minimumVersion = this.settings.minOpenwikiVersion
+    const command = this.settings.openwikiCommand
+    const installed = findInstalledOpenwiki(command)
+    if (installed !== undefined) {
+      return {
+        found: true,
+        version: installed.version,
+        meetsMinimum: meetsMinimum(installed.version, minimumVersion),
+        minimumVersion,
+        source: installed.manifest,
+      }
+    }
     try {
-      const output = await this.runToCompletion(this.settings.openwikiCommand, ['--help'], true)
+      const output = await this.runToCompletion(command, ['--help'], true)
       const version = parseOpenwikiVersion(output)
       if (version === undefined) {
         return {
           found: true,
           meetsMinimum: false,
           minimumVersion,
-          source: this.settings.openwikiCommand,
+          source: command,
           failure: {
             code: 'version-unreadable',
-            message: 'openwiki answered but printed no version in its banner',
+            message: 'openwiki answered but neither its package manifest nor its --help banner reported a version',
           },
         }
       }
@@ -561,7 +687,7 @@ export class OpenWikiVisualizeService extends TypertRemoteService {
         version,
         meetsMinimum: meetsMinimum(version, minimumVersion),
         minimumVersion,
-        source: this.settings.openwikiCommand,
+        source: command,
       }
     } catch (error) {
       const message = describeError(error)
@@ -569,7 +695,7 @@ export class OpenWikiVisualizeService extends TypertRemoteService {
         found: false,
         meetsMinimum: false,
         minimumVersion,
-        source: this.settings.openwikiCommand,
+        source: command,
         failure: {
           code: /ENOENT/u.test(message) ? 'openwiki-not-installed' : 'openwiki-probe-failed',
           message,
