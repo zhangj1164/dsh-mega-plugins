@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-DSH Web 的 OpenWiki 预览插件：在当前工作区中定位 OpenWiki，用官方 `openwiki visualize` 阅读器在回环地址上提供服务，并将其嵌入右侧边栏，同时提供 openwiki 与 DSH 环境检查以及插件自更新。
+DSH Web 的 OpenWiki 预览与知识检索插件：在当前工作区中定位 OpenWiki，用官方 `openwiki visualize` 阅读器在回环地址上提供服务并嵌入右侧边栏，同时通过 MCP 提供知识搜索与 AI 知识解读，并保留 openwiki 与 DSH 环境检查以及插件自更新。
 
 ## 功能
 
@@ -11,6 +11,10 @@ DSH Web 的 OpenWiki 预览插件：在当前工作区中定位 OpenWiki，用�
 | 检测 OpenWiki | 读取工作区的 `openwiki/` 目录，并用阅读器自身使用的同一组标记进行判定。 |
 | 提供服务 | 启动 `openwiki visualize <wiki> --port <p> --no-open`，并读取 CLI 实际绑定的端口。 |
 | 嵌入预览 | 注册自己的右侧边栏标签页类型，其内容体是指向回环地址的沙箱 iframe。 |
+| 搜索知识库 | OpenWiki 面板在“阅读”与“检索”之间切换。检索通过 OpenWiki MCP 插件的主机 RPC 调用 `openwiki_search`，并按原始顺序展示返回结果。 |
+| AI 知识解读 | OpenWiki MCP 主机读取排在前面的结果全文（`openwiki_read`），在结果上方流式生成 AI 知识解读；引用可点击定位并展开对应结果。 |
+| 内联阅读章节 | 点击结果会在原地展开其章节全文。“在可视化阅读器中打开此页”会切回阅读视图并在 `#page=<id>` 处重新加载嵌入的阅读器。 |
+| 引导配置 OpenWiki MCP | 当前会话工作区未安装、未配置 OpenWiki MCP 插件，或该插件尚未连接且未同时具备两个检索工具时，检索视图会显示原因，并提供打开该插件自己配置面板的按钮；检索就绪后引导整块消失。 |
 | 检查环境 | 从已安装的 openwiki 包清单读取版本（清单不可达时回退到 `--help` 横幅），报告 DSH 版本，并判定两者是否达到各自的配置下限。 |
 | 显示版本并更新 | 展示自身版本，启动时检查一次仓库，并可按需安装最新版本。 |
 
@@ -21,6 +25,7 @@ DSH Web 的 OpenWiki 预览插件：在当前工作区中定位 OpenWiki，用�
 | openwiki >= 0.7.2 | 本插件嵌入的正是该阅读器的固定路由，以及它不对嵌框设限这一特性。 |
 | DSH >= 0.3.0-rc.3 | 受支持运行时上的右侧边栏标签页注册表及其两阶段标签页类型契约。 |
 | 工作区对应的项目已初始化 OpenWiki | 否则没有可展示的内容，请先在项目中运行 `openwiki --init`。 |
+| `@ltgz/dsh-openwiki-mcp` `>=0.1.0 <0.3.0`（可选；检索需要 `0.2.0` 或更高版本） | 提供按工作区的只读 OpenWiki MCP 会话、检索就绪状态、搜索结果与 AI 知识解读。未安装或版本较旧时阅读功能仍可用，检索视图只显示配置引导。 |
 | 预览时浏览器可访问互联网 | 阅读器会从 CDN 加载 force-graph、marked、DOMPurify、Mermaid 与 Google Fonts。 |
 
 ## 安装
@@ -65,9 +70,15 @@ dsh plugin --profile web add @zhangj1164/dsh-openwiki-visualize
 
 按钮位于 `conversation.session.header.utilities`，order 为 `-20`。`open-in-app` 在该列表中占用 `-10`，因此本条紧随其左侧渲染，与"在本地打开工作区"的控件相邻。当工作区没有 OpenWiki、或安装版本低于下限时，按钮会自行禁用并在 tooltip 中说明原因，因此它绝不会打开一个空面板。
 
+## 知识检索
+
+检索与预览位于同一个右侧边栏面板：工具栏在“阅读”和“检索”之间切换，不卸载已嵌入的阅读器；检索视图跟随当前会话工作区，并显示工作区名称。对 `@ltgz/dsh-openwiki-mcp` 的依赖是可选对等依赖：声明这层配对关系，但不会被传递安装；两个插件仍是 `dsh.profile.bundles` 中各自独立的 bundle。运行时该视图通过共享的 `/api` 连接调用该插件的 `openwikiMcp` 主机命名空间；只有 MCP 管理器报告当前工作区的 OpenWiki 服务已连接且同时暴露 `openwiki_search` 与 `openwiki_read` 时才开放检索。
+
+提交查询后先检索工作区知识库，再在结果上方开始生成 AI 知识解读。解读由 OpenWiki MCP 主机基于排在前面的搜索结果全文生成，流式写入面板，支持点击引用展开对应结果，并可停止或重新生成；模型不可用或失败绝不会遮蔽直接检索结果。第一版不保留历史，没有跨工作区选择器，也没有模型选择器。点击“在可视化阅读器中打开此页”会打开整页：内置 OpenWiki 阅读器只在首次加载时识别 `#page=<id>`，因此本章节不提供章节级深链。
+
 ## 主机 Remote 接口
 
-浏览器端只能通过 `openwikiVisualize` 命名空间下的这些方法访问主机。
+浏览器端只能通过 `openwikiVisualize` 命名空间下的这些方法访问本插件自己的主机。知识检索使用 `@ltgz/dsh-openwiki-mcp` 文档中记录的另一个 `openwikiMcp` 命名空间。
 
 | 方法 | 返回 |
 |---|---|
@@ -93,6 +104,8 @@ dsh plugin --profile web add @zhangj1164/dsh-openwiki-visualize
 | 面板始终为空并提供"重试" | 可视化服务未能启动；失败信息会给出具体命令与超时时间。 |
 | 面板能加载但样式全无 | 阅读器的 CDN 资源不可达。框架本身正常，但页面需要联网。 |
 | 完全无法打开标签页 | 该 profile 未组合右侧边栏，因此没有可注册的标签页注册表。主机日志会说明这一点。 |
+| 检索提示 OpenWiki MCP 未就绪 | 在同一 profile 中安装并启用 `@ltgz/dsh-openwiki-mcp`，为当前工作区完成配置并确认服务已连接。引导按钮会打开它的配置面板，检索视图也会每隔几秒重新检查就绪状态。 |
+| AI 知识解读缺失或失败 | 直接检索结果仍然显示。解读区的信息会说明原因，通常是当前没有可用的模型路由；请检查 OpenWiki MCP 插件的 `llmProvider`/`llmModel` 或部署默认模型。 |
 
 ## 开发
 

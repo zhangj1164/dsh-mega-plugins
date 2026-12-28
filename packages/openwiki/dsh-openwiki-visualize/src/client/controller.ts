@@ -110,7 +110,8 @@ export const INITIAL_STATE: OpenWikiViewState = Object.freeze({
 
 /** The pane's data controller: one RPC-backed state store over the host service. */
 export class OpenWikiClient {
-  private readonly rpc: RpcCaller
+  /** The RPC caller shared with the retrieval controller. */
+  readonly rpc: RpcCaller
   private state: OpenWikiViewState = INITIAL_STATE
   private readonly listeners = new Set<() => void>()
 

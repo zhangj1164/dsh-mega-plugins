@@ -27,6 +27,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { OpenWikiClient, type RpcCaller } from './controller.ts'
+import { MCP_CLIENT_SERVICE } from './retrieval.ts'
 import { OpenWikiPane } from './Pane.tsx'
 import { OpenWikiEntryButton } from './EntryButton.tsx'
 import { zh, en, type OpenWikiKey, type OpenWikiTranslate } from './locales.ts'
@@ -121,6 +122,18 @@ export function apply(ctx: ClientContext): void {
   const t: OpenWikiTranslate = (key: OpenWikiKey, vars) =>
     (ctx.locale.bind(NS) as unknown as OpenWikiTranslate)(key, vars)
 
+  /**
+   * Reveal the optional MCP plugin's configuration pane through the client
+   * service that plugin provides. Nothing about its tab kind is known here.
+   * @returns false when that plugin (or its client service) is absent.
+   */
+  const openMcpConfiguration = (): boolean => {
+    const face = ctx.get(MCP_CLIENT_SERVICE) as { openConfiguration?: () => void } | undefined
+    if (face === undefined || typeof face.openConfiguration !== 'function') return false
+    face.openConfiguration()
+    return true
+  }
+
   // The right Sidebar is deliberately NOT in this plugin's `inject` list: a
   // profile may compose none, and this plugin is still useful there because it
   // reports the environment and the wiki. The tab type, though, can only be
@@ -161,10 +174,19 @@ export function apply(ctx: ClientContext): void {
     })
   }
 
-  ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
-    name: 'sidebar.right.pane.tab',
-    key: OPENWIKI_TAB_ID,
-  }, () => React.createElement(OpenWikiPane, { client, t })))
+  ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
+    { name: 'sidebar.right.pane.tab', key: OPENWIKI_TAB_ID },
+    (seatProps: unknown) => {
+      const seat = (seatProps ?? {}) as { readonly sessionId?: unknown }
+      const sessionId = typeof seat.sessionId === 'string' ? seat.sessionId : undefined
+      return React.createElement(OpenWikiPane, {
+        client,
+        t,
+        openMcpConfiguration,
+        ...(sessionId === undefined ? {} : { sessionId }),
+      })
+    },
+  ))
 
   ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
     name: 'conversation.session.header.utilities',

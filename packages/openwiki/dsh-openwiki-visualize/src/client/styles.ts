@@ -148,4 +148,259 @@ export const CSS_TEXT = `
 
 .dsh-openwiki-entry:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .dsh-openwiki-entry:disabled { opacity: 0.45; cursor: default; }
+
+.dsh-openwiki-viewtabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px 10px 0;
+  border-block-end: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1));
+}
+
+.dsh-openwiki-viewtab {
+  appearance: none;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.dsh-openwiki-viewtab[aria-selected="true"] {
+  color: var(--dsw-alias-label-primary);
+  border-block-end-color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+
+.dsh-openwiki-viewtab:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.dsh-openwiki-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.dsh-openwiki-readerview {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.dsh-openwiki-readerview[hidden] { display: none; }
+
+.dsh-openwiki-retrievalview {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.dsh-openwiki-retrieval {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.dsh-openwiki-guide {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.dsh-openwiki-search {
+  display: flex;
+  gap: 6px;
+}
+
+.dsh-openwiki-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+}
+
+.dsh-openwiki-input:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.dsh-openwiki-scope {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.dsh-openwiki-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.dsh-openwiki-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dsh-openwiki-searcherror {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dsh-openwiki-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.dsh-openwiki-answerhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dsh-openwiki-answertitle {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-openwiki-answertext {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-openwiki-cite {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-brand-primary);
+  font: inherit;
+  padding: 0 1px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.dsh-openwiki-cite:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.dsh-openwiki-results {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dsh-openwiki-result {
+  display: list-item;
+  min-inline-size: 0;
+}
+
+.dsh-openwiki-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  inline-size: 100%;
+  text-align: start;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.dsh-openwiki-hit:hover { border-color: var(--dsw-alias-brand-primary); }
+
+.dsh-openwiki-hit:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.dsh-openwiki-hit-title {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.dsh-openwiki-hit-meta {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.dsh-openwiki-hit-ref {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  opacity: 0.8;
+}
+
+.dsh-openwiki-hit-snippet {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dsh-openwiki-result[data-expanded="true"] .dsh-openwiki-hit {
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.dsh-openwiki-hit-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 4px;
+  padding: 8px 10px 10px;
+  border-inline-start: 2px solid var(--dsw-alias-border-l2);
+}
+
+.dsh-openwiki-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dsh-openwiki-readtext {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary);
+}
 `

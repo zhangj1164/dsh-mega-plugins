@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
   apply,
@@ -94,6 +94,7 @@ function table(overrides: Record<string, OpenWikiResult<unknown>> = {}): Record<
 function applyPlugin(
   answers: Record<string, OpenWikiResult<unknown>> = table(),
   expandedColumn = true,
+  mcpClient?: { openConfiguration(): void },
 ): {
   readonly slots: RegisteredSlot[]
   readonly tabTypes: TabDefinition[]
@@ -101,12 +102,14 @@ function applyPlugin(
   readonly dictionaries: Record<string, unknown>
   readonly effects: (() => void)[]
   readonly reveals: () => number
+  readonly calls: { readonly endpoint: string; readonly payload: unknown }[]
 } {
   const slots: RegisteredSlot[] = []
   const tabTypes: TabDefinition[] = []
   const openTabs: OpenTabCall[] = []
   const dictionaries: Record<string, unknown> = {}
   const effects: (() => void)[] = []
+  const calls: { endpoint: string; payload: unknown }[] = []
   let expanded = expandedColumn
   let reveals = 0
 
@@ -125,7 +128,8 @@ function applyPlugin(
       if (name === 'connection') {
         return {
           rpc: {
-            async call(_channel: string, endpoint: string): Promise<unknown> {
+            async call(_channel: string, endpoint: string, payload: unknown): Promise<unknown> {
+              calls.push({ endpoint, payload })
               const answer = answers[endpoint]
               if (answer === undefined) {
                 return { ok: false, error: { code: 'not-found', message: endpoint } }
@@ -152,6 +156,7 @@ function applyPlugin(
           toggleExpanded: (): void => { expanded = !expanded; reveals += 1 },
         }
       }
+      if (name === 'openwikiMcpClient') return mcpClient
       return undefined
     },
     locale: {
@@ -182,7 +187,7 @@ function applyPlugin(
   }
 
   apply(ctx as never)
-  return { slots, tabTypes, openTabs, dictionaries, effects, reveals: () => reveals }
+  return { slots, tabTypes, openTabs, dictionaries, effects, reveals: () => reveals, calls }
 }
 
 describe('ui-openwiki-visualize client entry', () => {
@@ -424,5 +429,103 @@ describe('ui-openwiki-visualize client entry', () => {
     expect(tabTypes).toHaveLength(1)
     expect(tabTypes[0]?.kind).toBe(OPENWIKI_TAB_KIND)
     expect(tabTypes[0]?.id).toBe(OPENWIKI_TAB_ID)
+  })
+
+  it('searches from the pane for the seat session and opens the reader at the hit page', async () => {
+    const responses = table({
+      [`openwikiVisualize/status`]: {
+        ok: true,
+        value: { running: true, port: 4321, url: 'http://127.0.0.1:4321' },
+      },
+      [`openwikiMcp/overview`]: {
+        ok: true,
+        value: {
+          workspace: {
+            workspaceId: 'ws-1',
+            path: 'E:\\repo',
+            title: 'repo',
+            registration: { state: 'registered', detail: 'openwiki_search, openwiki_read' },
+            retrieval: { ready: true, detail: 'connected', tools: ['openwiki_search', 'openwiki_read'] },
+          },
+        },
+      },
+      [`openwikiMcp/search`]: {
+        ok: true,
+        value: {
+          status: 'results',
+          results: [{
+            ref: 'openwiki/guide.md#install',
+            page: 'openwiki/guide.md',
+            anchor: 'install',
+            title: 'Guide',
+            section: 'Install',
+            snippet: 'Run it.',
+          }],
+        },
+      },
+      [`openwikiMcp/interpretStart`]: {
+        ok: true,
+        value: { id: 'i1', state: 'done', text: 'Answer [1]' },
+      },
+      [`openwikiMcp/read`]: {
+        ok: true,
+        value: {
+          page: 'openwiki/guide.md',
+          sections: [{ section: 'install', content: 'Complete section body' }],
+        },
+      },
+    })
+    const { slots, calls } = applyPlugin(responses)
+    const pane = slots.find(slot => slot.name === 'sidebar.right.pane.tab')
+    const renderPane = pane!.render as unknown as (seat?: unknown) => React.ReactElement
+    render(renderPane({ sessionId: 'session-42' }))
+
+    expect((await screen.findByTitle('OpenWiki')).getAttribute('src')).toBe('http://127.0.0.1:4321')
+    const retrievalTab = await screen.findByRole('tab', { name: zh['view.retrieval'] })
+    fireEvent.click(retrievalTab)
+    // The reader stays mounted while hidden so its own state is not lost.
+    expect(screen.getByTitle('OpenWiki')).toBeTruthy()
+
+    const input = await screen.findByRole('searchbox', { name: zh['retrieval.search.label'] })
+    expect(screen.getByText('工作区：repo')).toBeTruthy()
+    const overview = calls.find(call => call.endpoint === 'openwikiMcp/overview')
+    const overviewRequest = (overview?.payload as {
+      args?: { request?: { sessionId?: string } }
+    })?.args?.request
+    expect(overviewRequest?.sessionId).toBe('session-42')
+
+    fireEvent.change(input, { target: { value: 'install' } })
+    fireEvent.click(screen.getByRole('button', { name: zh['retrieval.search.submit'] }))
+    await screen.findByText('Guide')
+    await waitFor(() => {
+      expect(screen.getByLabelText(zh['retrieval.answer.title']).textContent).toContain('Answer [1]')
+    })
+
+    const citation = screen.getByLabelText(zh['retrieval.answer.title'])
+      .querySelector('button.dsh-openwiki-cite')
+    expect(citation?.textContent).toBe('[1]')
+    fireEvent.click(citation!)
+    expect(await screen.findByText('Complete section body')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: zh['retrieval.read.openInReader'] }))
+    await waitFor(() => {
+      expect(screen.getByTitle('OpenWiki').getAttribute('src')).toBe('http://127.0.0.1:4321#page=guide')
+    })
+    expect(screen.getByRole('tab', { name: zh['view.reader'] }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('reveals the MCP plugin configuration pane through its optional client service', async () => {
+    const openConfiguration = vi.fn()
+    const { slots } = applyPlugin(table(), true, { openConfiguration })
+    const pane = slots.find(slot => slot.name === 'sidebar.right.pane.tab')
+    render(pane!.render())
+
+    fireEvent.click(await screen.findByRole('tab', { name: zh['view.retrieval'] }))
+    // The fake connection has no MCP host, so the pane lands on the error guide —
+    // which still offers the button that reveals the MCP plugin's own pane.
+    expect(await screen.findByText(zh['retrieval.error.title'])).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: zh['retrieval.guide.open'] }))
+    expect(openConfiguration).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(zh['retrieval.guide.fallback'])).toBeNull()
   })
 })
