@@ -4,6 +4,25 @@ Notable changes to the packages published from this repository. Entries are grou
 
 Earlier releases are not backfilled here. `git log` and `npm view <package> time --json` are the record for those.
 
+## 2026-12-28
+
+### @zhangj1164/dsh-client-ui-memo 0.9.0
+
+**Added**
+
+- Every memo card can now start a new session in a workspace and pre-fill that session's composer with the card's text. The action appears as a 新建会话 icon on the card and as a labelled button in the detail and edit dialogs. One workspace is used directly; several open a searchable single-select picker that lists each workspace by title and path, where arrow keys and Enter work and the last confirmed workspace is only the highlighted default. A blank card, an empty workspace list or a list still loading disables the action and its tooltip says why. The card text is inserted verbatim, never sent, and the card records nothing; the edit-dialog action first saves the live textarea text and creates only after that save succeeds, and a failure stays on screen with a retry ([#259](https://github.com/zhangj1164/dsh-mega-plugins/pull/259)).
+- New peer dependencies on the DSH client services the flow uses: `@deepseek-ai/dsh-api-session-controller`, `@deepseek-ai/dsh-api-workspace-controller`, `@deepseek-ai/dsh-client-ui-conversation` and `@deepseek-ai/dsh-client-ui-workspace`, all `^0.3.0-rc.3` ([#259](https://github.com/zhangj1164/dsh-mega-plugins/pull/259)).
+
+### @zhangj1164/dsh-memo 0.8.1
+
+**Changed**
+
+- The bundle's `@zhangj1164/dsh-client-ui-memo` dependency is raised to `^0.9.0` so it installs the panel released alongside this host ([#259](https://github.com/zhangj1164/dsh-mega-plugins/pull/259)).
+
+### Not released
+
+- `@zhangj1164/dsh-telemetry`, `@zhangj1164/dsh-github-issue`, `@zhangj1164/dsh-client-ui-memo-settings` and `@zhangj1164/dsh-openwiki-visualize` had no commits since their last publish.
+
 ## 2026-12-18
 
 ### @zhangj1164/dsh-telemetry 0.5.0
