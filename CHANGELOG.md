@@ -6,6 +6,12 @@ Earlier releases are not backfilled here. `git log` and `npm view <package> time
 
 ## 2026-12-28
 
+### @zhangj1164/dsh-openwiki-visualize 0.3.1
+
+**Fixed**
+
+- Environment detection now reads the installed OpenWiki version from the `openwiki` package manifest before falling back to the `--help` banner. OpenWiki 0.11.0's non-TTY help only prints an Ink raw-mode error, so the old banner scrape could not find a version and reported `meetsMinimum: false`; the gate now resolves 0.11.0 and still compares it with the semver minimum ([#264](https://github.com/zhangj1164/dsh-mega-plugins/pull/264)).
+
 ### @zhangj1164/dsh-client-ui-memo 0.9.0
 
 **Added**
@@ -21,7 +27,7 @@ Earlier releases are not backfilled here. `git log` and `npm view <package> time
 
 ### Not released
 
-- `@zhangj1164/dsh-telemetry`, `@zhangj1164/dsh-github-issue`, `@zhangj1164/dsh-client-ui-memo-settings` and `@zhangj1164/dsh-openwiki-visualize` had no commits since their last publish.
+- `@zhangj1164/dsh-telemetry`, `@zhangj1164/dsh-github-issue` and `@zhangj1164/dsh-client-ui-memo-settings` had no commits since their last publish.
 
 ## 2026-12-18
 
