@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/openwiki/dsh-openwiki-visualize/README.md
-README.md: 070fe726a8eb9b8b145b48ec7d3bde0b50dff6fc
-README.zh.md: 7a704160eb53d1a3ac576eed0135987a7e86081b
+README.md: aa4c8d3ea21991b4627b3a3a456c752c8e54debc
+README.zh.md: 239bb440c2578c9b23807efd373a66ed9ad660aa

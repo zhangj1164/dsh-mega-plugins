@@ -1,7 +1,7 @@
 {
   "name": "@zhangj1164/dsh-openwiki-visualize",
-  "description": "OpenWiki preview for DeepSeek Harness Web: detects an openwiki in the selected workspace, serves it with the official `openwiki visualize` reader on loopback, and embeds it in the right Sidebar, with openwiki and DSH environment checks plus plugin self-update",
-  "version": "0.3.1",
+  "description": "OpenWiki preview and knowledge retrieval for DeepSeek Harness Web: detects an openwiki in the selected workspace, serves it with the official `openwiki visualize` reader on loopback, embeds it in the right Sidebar, and adds MCP-backed knowledge search with an AI interpretation, with openwiki and DSH environment checks plus plugin self-update",
+  "version": "0.4.0",
   "engines": {
     "dsh": "^0.3.0-rc.3"
   },
@@ -64,8 +64,14 @@
     "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.3",
     "@deepseek-ai/dsh-client-ui-theme": "^0.3.0-rc.3",
     "@deepseek-ai/dsh-typert-protocol": "^0.3.0-rc.3",
+    "@ltgz/dsh-openwiki-mcp": ">=0.1.0 <0.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "@ltgz/dsh-openwiki-mcp": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
