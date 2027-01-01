@@ -43,7 +43,7 @@ jobs:
         uses: pnpm/action-setup@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           # No registry-url: setup-node would write `_authToken=${NODE_AUTH_TOKEN}`
           # into .npmrc, and an empty token stops the OIDC exchange before pnpm
